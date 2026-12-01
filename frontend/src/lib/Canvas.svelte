@@ -30,6 +30,33 @@
   import { FlowerSystem } from './models/FlowerSystem';
   import { GeometricNCSystem } from './models/GeometricNCSystem';
   import { GCPExporter } from './physics/GCPExporter';
+  import SyntheticDataSimulator from './components/SyntheticDataSimulator.svelte';
+  import { SyntheticDataStream, type SyntheticSample } from './physics/SyntheticDataStream';
+
+  // Props
+  let { showDocbar = true } = $props();
+
+  // Synthetic Data Streams for physical coupling
+  let turbineDataStream = new SyntheticDataStream('CYCLONIC_SHEAR');
+  let droneDataStream = new SyntheticDataStream('DRYDEN_GUST');
+
+  function handleTurbineSample(sample: SyntheticSample) {
+    if (activeSimModel && domainState.activeDomain === 'WIND_TURBINES') {
+      activeSimModel.syntheticSample = sample;
+    }
+  }
+
+  function handleDroneSample(sample: SyntheticSample) {
+    if (activeSimModel && domainState.activeDomain === 'DRONES') {
+      activeSimModel.syntheticSample = sample;
+    }
+  }
+
+  function handleStrategyUpdate(strat: any) {
+    if (activeSimModel && typeof activeSimModel.setStrategy === 'function') {
+      activeSimModel.setStrategy(strat);
+    }
+  }
 
   // Domain state tracking
   let activeSimModel: any = $state();
@@ -40,6 +67,7 @@
   let jointAngles: number[] = $state([0, 0, 0, 0, 0, 0, 0]);
   let selectedLink: number = $state(-2); // -2 = all, -1 = none, 0 = base, 1+ = links
   let panelOpen: boolean = $state(false);
+  let focusToolFrame: boolean = $state(false);
 
   // Cyclogenesis control state
   let cycloCategory: number = $state(5);
@@ -125,6 +153,20 @@
   }
 
   onMount(() => {
+    const handleStrategyChange = (e: CustomEvent) => {
+      if (activeSimModel && typeof activeSimModel.setStrategy === 'function') {
+        activeSimModel.setStrategy(e.detail.strategy);
+      }
+    };
+    window.addEventListener('gnc:strategy-change', handleStrategyChange as EventListener);
+
+    const handleSequenceChange = (e: CustomEvent) => {
+      if (activeSimModel && typeof activeSimModel.setSequence === 'function') {
+        activeSimModel.setSequence(e.detail.sequence);
+      }
+    };
+    window.addEventListener('gnc:sequence-change', handleSequenceChange as EventListener);
+
     init().then(() => {
       simState = new SimulationState();
 
@@ -169,13 +211,21 @@
       animationFrameId = requestAnimationFrame(animate);
       
       // Camera Tracking Logic
-      if (domainState.activeDomain === 'CYCLOGENESIS' && cycloTrack && activeSimModel?.group) {
+      if (domainState.activeDomain === 'ROBOTICS' && focusToolFrame && activeSimModel?.getEndEffectorPosition) {
+        const tipPos = activeSimModel.getEndEffectorPosition();
+        controls.target.lerp(tipPos, 0.08);
+      } else if (domainState.activeDomain === 'CYCLOGENESIS' && cycloTrack && activeSimModel?.group) {
         controls.target.lerp(activeSimModel.group.position, 0.05);
       } else {
         controls.target.lerp(new THREE.Vector3(0, 0, 0), 0.05);
       }
       
       controls.update();
+
+      // Publish metrics to state for UI to consume
+      if (activeSimModel && typeof activeSimModel.getSwarmMetrics === 'function') {
+        domainState.liveMetrics = activeSimModel.getSwarmMetrics();
+      }
 
       // Remove old math objects
       const toRemove = scene.children.filter(
@@ -360,8 +410,9 @@
   <!-- Three.js mount point -->
   <div class="canvas-container" bind:this={canvasElement}></div>
   
-  <!-- Bottom: Model Switcher -->
-  <div class="robot-switcher">
+  <!-- Bottom: Model Switcher (Stage 1 only) -->
+  {#if showDocbar}
+    <div class="robot-switcher">
     
     <!-- Domain Selector -->
     <select 
@@ -393,7 +444,9 @@
     <div class="switcher-divider"></div>
     
     <button class="robot-pill" class:active={panelOpen} onclick={() => panelOpen = !panelOpen}>
-      <span class="pill-label">⚙</span>
+      <span class="pill-label">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+      </span>
       <span class="pill-dof">CTRL</span>
     </button>
   </div>
@@ -471,6 +524,16 @@
           </div>
         </div>
       {:else if domainState.activeDomain === 'WIND_TURBINES'}
+        <div class="ctrl-section">
+          <span class="ctrl-section-label">Synthetic Atmosphere</span>
+          <SyntheticDataSimulator
+            dataStream={turbineDataStream}
+            activeStrategy={activeSimModel?.activeStrategy || 'clifford_gnc'}
+            onStrategyChange={handleStrategyUpdate}
+            onSampleUpdate={handleTurbineSample}
+          />
+        </div>
+
         <div class="ctrl-section">
           <span class="ctrl-section-label">Fluid Dynamics Coupling</span>
           <div class="joint-row">
@@ -590,6 +653,16 @@
           </div>
         </div>
       {:else if domainState.activeDomain === 'DRONES'}
+        <div class="ctrl-section">
+          <span class="ctrl-section-label">Synthetic Atmosphere</span>
+          <SyntheticDataSimulator
+            dataStream={droneDataStream}
+            activeStrategy={activeSimModel?.activeStrategy || 'clifford_gnc'}
+            onStrategyChange={handleStrategyUpdate}
+            onSampleUpdate={handleDroneSample}
+          />
+        </div>
+
         <div class="ctrl-section">
           <span class="ctrl-section-label">Fluid Dynamics Coupling</span>
           <div class="joint-row">
@@ -766,6 +839,7 @@
       {/if}
     </div>
   {/if}
+  {/if}
 </div>
 
 <style>
@@ -784,7 +858,7 @@
   /* ── Bottom Switcher ── */
   .robot-switcher {
     position: absolute;
-    bottom: 20px;
+    bottom: 80px;
     left: 50%;
     transform: translateX(-50%);
     display: flex;
