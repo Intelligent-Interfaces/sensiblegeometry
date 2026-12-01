@@ -44,6 +44,8 @@ jobs:
           go-version: '1.25'
       - name: Setup Protoc
         uses: arduino/setup-protoc@v3
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Validate Protobuf Schema
         run: |
           go install google.golang.org/protobuf/cmd/protoc-gen-go@latest
