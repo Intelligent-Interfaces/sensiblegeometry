@@ -16,6 +16,7 @@ frontend/pnpm-debug.log*
 
 # Backend (Go)
 backend/sensensblegeometry-backend
+backend/sensiblegeometry-backend
 backend/*.exe
 backend/*.exe~
 backend/*.dll
