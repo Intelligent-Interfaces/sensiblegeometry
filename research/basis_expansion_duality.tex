@@ -96,7 +96,7 @@ In 3D Euclidean space $\operatorname{Cl}(3,0)$, this yields an 8-dimensional spa
 While mathematicians manipulate coordinate-free expressions, computer processors operate on linear memory buffers. The basis expansion provides the bridge between geometric semantics and SIMD/cache memory architectures.
 
 \subsection{Flat Memory Buffers in Rust and WebAssembly}
-In the Sensensble Geometry platform, the $\operatorname{Cl}(3,0)$ multivector engine (\texttt{engine/src/lib.rs}) represents the general multivector $M$ as a contiguous 8-element floating-point array:
+In the SensibleGeometry platform, the $\operatorname{Cl}(3,0)$ multivector engine (\texttt{engine/src/lib.rs}) represents the general multivector $M$ as a contiguous 8-element floating-point array:
 \begin{equation}
     \text{\texttt{data: [f64; 8]}} = [s,\; e_1,\; e_2,\; e_3,\; e_{12},\; e_{23},\; e_{31},\; e_{123}]
     \label{eq:array_layout}
@@ -156,7 +156,7 @@ Thus, while the user authors coordinate-free equations (e.g., $R v \tilde{R}$), 
 \section{Conclusion}
 %% ============================================================
 
-The basis expansion $A = \sum_k a_k E_k$ is the essential link between the coordinate-free theory of Geometric Algebra and its implementation in hardware and software. By structuring multivectors as contiguous arrays in WebAssembly and gRPC, platforms like Sensensble Geometry achieve native execution speeds while preserving intuitive, grade-decomposed visual feedback at the interactive lab console.
+The basis expansion $A = \sum_k a_k E_k$ is the essential link between the coordinate-free theory of Geometric Algebra and its implementation in hardware and software. By structuring multivectors as contiguous arrays in WebAssembly and gRPC, platforms like SensibleGeometry achieve native execution speeds while preserving intuitive, grade-decomposed visual feedback at the interactive lab console.
 
 \begin{thebibliography}{00}
 \bibitem{b_hestenes} D.~Hestenes and G.~Sobczyk, \emph{Clifford Algebra to Geometric Calculus: A Unified Language for Mathematics and Physics}. Dordrecht: Reidel, 1984.

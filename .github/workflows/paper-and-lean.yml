@@ -24,7 +24,7 @@ jobs:
       - name: Compile Platform Architecture Paper
         uses: xu-cheng/latex-action@v3
         with:
-          root_file: sensensble_geometry_platform.tex
+          root_file: sensible_geometry_platform.tex
           working_directory: research
 
       - name: Compile Basis Expansion Paper
@@ -36,8 +36,8 @@ jobs:
       - name: Upload Platform Paper Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Sensensble-Geometry-Platform-Paper
-          path: research/sensensble_geometry_platform.pdf
+          name: SensibleGeometry-Platform-Paper
+          path: research/sensible_geometry_platform.pdf
 
       - name: Upload Duality Paper Artifact
         uses: actions/upload-artifact@v4

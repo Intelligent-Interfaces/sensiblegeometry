@@ -30,14 +30,14 @@
 
 \begin{document}
 
-\title{Sensensble Geometry: A Web-Native Lab Console for Geometric Algebra and Geometric Neural Computing}
+\title{SensibleGeometry: A Web-Native Lab Console for Geometric Algebra and Geometric Neural Computing}
 
 \author{\IEEEauthorblockN{Intelligent Interfaces Group}}
 
 \maketitle
 
 \begin{abstract}
-We present Sensensble Geometry, a web-native lab console for interactive geometric algebra computation and geometric neural computing (Geometric NC). The platform implements a full $\operatorname{Cl}(3,0)$ Clifford algebra engine in Rust, compiled to WebAssembly for client-side multivector arithmetic at native speed. A reactive Svelte frontend couples a CodeMirror editor to a Three.js rendering canvas, enabling real-time ``Code-to-Canvas'' synthesis where user-authored R or Python scripts are parsed and projected into a 3D geometric scene. For inference-heavy workloads, a monolithic Go gateway multiplexes WebSocket connections from the client and dispatches multivector state over gRPC to Python worker nodes running PyTorch and JAX. We describe the mathematical foundations of the platform, present the implementation of each architectural layer, verify the correctness of the Clifford engine against known algebraic identities, and outline the path toward integrating Equivariant Neural Networks ($E(n)$-GNNs) and Clifford Neural Layers into the worker backend.
+We present SensibleGeometry, a web-native lab console for interactive geometric algebra computation and geometric neural computing (Geometric NC). The platform implements a full $\operatorname{Cl}(3,0)$ Clifford algebra engine in Rust, compiled to WebAssembly for client-side multivector arithmetic at native speed. A reactive Svelte frontend couples a CodeMirror editor to a Three.js rendering canvas, enabling real-time ``Code-to-Canvas'' synthesis where user-authored R or Python scripts are parsed and projected into a 3D geometric scene. For inference-heavy workloads, a monolithic Go gateway multiplexes WebSocket connections from the client and dispatches multivector state over gRPC to Python worker nodes running PyTorch and JAX. We describe the mathematical foundations of the platform, present the implementation of each architectural layer, verify the correctness of the Clifford engine against known algebraic identities, and outline the path toward integrating Equivariant Neural Networks ($E(n)$-GNNs) and Clifford Neural Layers into the worker backend.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -52,7 +52,7 @@ The representation of 3D space in machine learning and physical simulation remai
 
 Geometric Algebra (GA), also known as Clifford Algebra, provides a single, coordinate-free algebraic framework that unifies scalars, vectors, oriented planes (bivectors), and oriented volumes (trivectors) into a single object: the \textit{multivector}~\cite{b_hestenes}. Recent work in machine learning has demonstrated that neural networks operating directly on multivectors---so-called Geometric Neural Computing (Geometric NC)---achieve natural $E(n)$-equivariance, outperforming standard architectures on molecular dynamics, point cloud classification, and $n$-body simulation tasks~\cite{b_satorras, b_ruhe}.
 
-In this paper, we present Sensensble Geometry, a platform designed to make these mathematical structures computationally tangible and interactively explorable. The platform operates across four layers:
+In this paper, we present SensibleGeometry, a platform designed to make these mathematical structures computationally tangible and interactively explorable. The platform operates across four layers:
 \begin{enumerate}
     \item A \textbf{Rust/WebAssembly Clifford engine} implementing $\operatorname{Cl}(3,0)$ with geometric, wedge, inner, and dual products.
     \item A \textbf{reactive Svelte frontend} coupling a code editor to a Three.js 3D scene via a regex-based Code-to-Canvas parser.
@@ -384,7 +384,7 @@ The current platform demonstrates end-to-end multivector data flow from code edi
 \section{Conclusion}
 %% ============================================================
 
-We have presented Sensensble Geometry, a web-native lab console that grounds interactive scientific computation in Geometric Algebra. The platform's Rust/WASM Clifford engine provides verified, near-native multivector arithmetic in the browser. Its reactive Svelte frontend and distributed Go/Python backend form a pipeline from pedagogical exploration to production-grade Geometric Neural Computing. By making the mathematics of Clifford Algebra computationally tangible and interactively explorable, the platform contributes to the broader program of ``explorable explanations''~\cite{b_victor} for scientific communication.
+We have presented SensibleGeometry, a web-native lab console that grounds interactive scientific computation in Geometric Algebra. The platform's Rust/WASM Clifford engine provides verified, near-native multivector arithmetic in the browser. Its reactive Svelte frontend and distributed Go/Python backend form a pipeline from pedagogical exploration to production-grade Geometric Neural Computing. By making the mathematics of Clifford Algebra computationally tangible and interactively explorable, the platform contributes to the broader program of ``explorable explanations''~\cite{b_victor} for scientific communication.
 
 \section*{Acknowledgment}
 The authors thank the developers of \texttt{wasm-pack}, \texttt{wasm-bindgen}, and the Versor library for their open-source contributions to geometric computing on the web.
