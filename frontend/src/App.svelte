@@ -98,7 +98,7 @@
         <line x1="16" y1="8" x2="8" y2="16" stroke="var(--accent-vis)"/>
       </svg>
       <div>
-        <h1>Sensensble Geometry Lab</h1>
+        <h1>SensibleGeometry Lab</h1>
         <span class="subtitle">Cl(3,0) Multivector Explorer</span>
       </div>
     </div>

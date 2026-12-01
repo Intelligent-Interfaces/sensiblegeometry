@@ -3,10 +3,11 @@ import Import
 import MeshPart
 import Mesh
 import sys
+from pathlib import Path
 
 try:
     doc = FreeCAD.newDocument("Conversion")
-    input_path = "/Users/erickoduniyi/Desktop/iig/platforms/sensensblegeometry/design/Wind Turbine - 90m HH - 120m Rotor Dia.stp"
+    input_path = str(Path(__file__).resolve().parents[2] / "design" / "Wind Turbine - 90m HH - 120m Rotor Dia.stp")
     print(f"Importing {input_path}...", flush=True)
     Import.insert(input_path, doc.Name)
 
