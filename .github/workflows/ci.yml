@@ -1,4 +1,4 @@
-name: Sensensble Geometry CI
+name: SensibleGeometry CI
 
 on:
   push:

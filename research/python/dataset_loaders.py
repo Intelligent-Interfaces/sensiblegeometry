@@ -1,5 +1,5 @@
 """
-Sensensible Geometry: Dataset Loaders & Multivector Encoding Pipeline
+SensibleGeometry: Dataset Loaders & Multivector Encoding Pipeline
 Provides ERA5 / Dryden turbulence synthesis, bifurcation injection, and 8D Cl(3,0) multivector encodings.
 """
 

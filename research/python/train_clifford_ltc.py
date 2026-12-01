@@ -1,5 +1,5 @@
 """
-Sensensible Geometry: PyTorch Clifford LTC Training & Weight Export Pipeline
+SensibleGeometry: PyTorch Clifford LTC Training & Weight Export Pipeline
 Trains PyTorchCliffordLiquidNetwork on ERA5/Dryden wind & robot arm phase-space sequences
 using Expert Oracle Cloning and Smooth Softplus Safety Barrier Loss.
 Exports trained multivector weights into JSON format for 60fps browser execution.
