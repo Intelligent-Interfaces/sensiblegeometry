@@ -1,9 +1,7 @@
 # SensibleGeometry: Multimodal Spatial Computing and Geometric Neural Control
 
 <!-- rumdl-disable MD033 MD041 -->
-<div align="center">
-  <img src="assets/sense-crop.svg" alt="SensibleGeometry" width="96"></img>
-</div>
+![3D-canvas](assets/model-builder-example.png)
 
 <div align="center">
   <a href="https://github.com/Intelligent-Interfaces/sensiblegeometry"><img alt="Rust Engine" src="https://img.shields.io/badge/engine-Rust%20%2B%20Wasm-orange.svg"></a>
@@ -22,6 +20,8 @@ The name emphasizes sensible design and decision-making; it was inspired in part
 ---
 
 ## Overview
+
+![3D-canvas](assets/3D-canvas-example.png)
 
 Can we achieve exact physical equivariance and real-time continuous control across heterogeneous spatial hardware?
 
