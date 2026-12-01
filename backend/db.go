@@ -15,7 +15,7 @@ var DB *sql.DB
 func InitDB() {
 	dbURL := os.Getenv("TURSO_DATABASE_URL")
 	if dbURL == "" {
-		// Fallback to local SQLite file for development
+		// Keep the legacy filename so existing local development data remains accessible.
 		dbURL = "file:./sensensblegeometry.db"
 	}
 

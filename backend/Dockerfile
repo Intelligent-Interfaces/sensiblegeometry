@@ -6,14 +6,14 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 COPY . .
-RUN CGO_ENABLED=0 GOOS=linux go build -o sensensblegeometry-backend
+RUN CGO_ENABLED=0 GOOS=linux go build -o sensiblegeometry-backend
 
 # Final stage
 FROM alpine:latest
 WORKDIR /app
-COPY --from=builder /app/sensensblegeometry-backend .
+COPY --from=builder /app/sensiblegeometry-backend .
 
 # Port for the Go server
 EXPOSE 8080
 
-CMD ["./sensensblegeometry-backend"]
+CMD ["./sensiblegeometry-backend"]

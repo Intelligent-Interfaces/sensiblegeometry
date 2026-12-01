@@ -1,25 +1,27 @@
-# SensensibleGeometry: Multimodal Spatial Computing and Geometric Neural Control
+# SensibleGeometry: Multimodal Spatial Computing and Geometric Neural Control
 
 <!-- rumdl-disable MD033 MD041 -->
-<div align="center">
-  <img src="assets/sense-crop.svg" alt="SensensibleGeometry" width="96"></img>
-</div>
+![3D-canvas](assets/model-builder-example.png)
 
 <div align="center">
-  <a href="https://github.com/intelligent-interfaces/sensensiblegeometry"><img alt="Rust Engine" src="https://img.shields.io/badge/engine-Rust%20%2B%20Wasm-orange.svg"></a>
-  <a href="https://github.com/intelligent-interfaces/sensensiblegeometry"><img alt="Frontend" src="https://img.shields.io/badge/frontend-Svelte%205%20%2B%20Vite-ff3e00.svg"></a>
-  <a href="https://github.com/intelligent-interfaces/sensensiblegeometry"><img alt="Backend" src="https://img.shields.io/badge/backend-Go%201.22-00add8.svg"></a>
-  <a href="https://github.com/intelligent-interfaces/sensensiblegeometry"><img alt="ML Copilot" src="https://img.shields.io/badge/ml-PyTorch%20Clifford%20LTC-ee4c2c.svg"></a>
-  <a href="https://github.com/intelligent-interfaces/sensensiblegeometry/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-green.svg"></a>
-  <a href="https://github.com/intelligent-interfaces/sensensiblegeometry"><img alt="Tests" src="https://img.shields.io/badge/tests-passing-brightgreen.svg"></a>
+  <a href="https://github.com/Intelligent-Interfaces/sensiblegeometry"><img alt="Rust Engine" src="https://img.shields.io/badge/engine-Rust%20%2B%20Wasm-orange.svg"></a>
+  <a href="https://github.com/Intelligent-Interfaces/sensiblegeometry"><img alt="Frontend" src="https://img.shields.io/badge/frontend-Svelte%205%20%2B%20Vite-ff3e00.svg"></a>
+  <a href="https://github.com/Intelligent-Interfaces/sensiblegeometry"><img alt="Backend" src="https://img.shields.io/badge/backend-Go%201.22-00add8.svg"></a>
+  <a href="https://github.com/Intelligent-Interfaces/sensiblegeometry"><img alt="ML Copilot" src="https://img.shields.io/badge/ml-PyTorch%20Clifford%20LTC-ee4c2c.svg"></a>
+  <a href="https://github.com/Intelligent-Interfaces/sensiblegeometry/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-green.svg"></a>
+  <a href="https://github.com/Intelligent-Interfaces/sensiblegeometry"><img alt="Tests" src="https://img.shields.io/badge/tests-passing-brightgreen.svg"></a>
 </div>
 <!-- rumdl-enable MD033 MD041 -->
 
-**SensensibleGeometry** is an open-source platform, real-time spatial computing engine, and geometric neural control interface. It unites Clifford Geometric Algebra $\mathcal{C}\ell(3,0)$ and continuous-time Liquid Neural Networks to deliver exact $E(3)$ rotational equivariance, procedural aero-acoustic auditory feedback, and hardware-in-the-loop aerodynamic simulation for multimodal robotic and spatial systems.
+**SensibleGeometry** is an open-source platform, real-time spatial computing engine, and geometric neural control interface. It unites Clifford Geometric Algebra $\mathcal{C}\ell(3,0)$ and continuous-time Liquid Neural Networks to deliver exact $E(3)$ rotational equivariance, procedural aero-acoustic auditory feedback, and hardware-in-the-loop aerodynamic simulation for multimodal robotic and spatial systems.
+
+The name emphasizes sensible design and decision-making; it was inspired in part by the name of the [MIT Senseable City Lab](https://senseable.mit.edu/).
 
 ---
 
 ## Overview
+
+![3D-canvas](assets/3D-canvas-example.png)
 
 Can we achieve exact physical equivariance and real-time continuous control across heterogeneous spatial hardware?
 
@@ -31,7 +33,7 @@ These disparate coordinate representations create fundamental bottlenecks in rea
 2. **Discrete Time Breakdown**: Standard neural controllers update on discrete timesteps ($\Delta t$), inducing numerical chatter and control instability under abrupt fluid turbulence, Dryden gusts, and vortex shedding.
 3. **Disjoint Sensory Modalities**: Spatial visual kinematics, acoustic flow pressure, and physical actuators operate on disjoint telemetry tracks without a unified geometric representation.
 
-**SensensibleGeometry** resolves these bottlenecks by embedding physical dynamics into the 8-dimensional Clifford algebra $\mathcal{C}\ell(3,0)$. By operating directly on multivectors:
+**SensibleGeometry** resolves these bottlenecks by embedding physical dynamics into the 8-dimensional Clifford algebra $\mathcal{C}\ell(3,0)$. By operating directly on multivectors:
 
 ```math
 M = s + v_1 e_1 + v_2 e_2 + v_3 e_3 + b_{12} e_1 e_2 + b_{23} e_2 e_3 + b_{31} e_3 e_1 + p\, e_1 e_2 e_3
@@ -74,8 +76,8 @@ A built-in physical turbulence generator simulates Dryden wind gusts, von Kárm�
 ### Installation
 
 ```bash
-git clone https://github.com/intelligent-interfaces/sensensiblegeometry.git
-cd sensensiblegeometry
+git clone https://github.com/Intelligent-Interfaces/sensiblegeometry.git
+cd sensiblegeometry
 ```
 
 ### Rust Engine: Exact Geometric Rotations in WebAssembly
@@ -166,11 +168,16 @@ The platform includes a client-side 3D spatial studio and digital twin interface
 
 Launch locally:
 
+Build the local Rust/WebAssembly package before installing the frontend. This
+requires Rust, the `wasm32-unknown-unknown` target, `wasm-pack`, and Node.js.
+
 ```bash
-cd frontend
-npm install
+cd engine
+wasm-pack build --target web
+cd ../frontend
+npm ci
 npm run dev
-# Open http://localhost:5173 in a modern browser
+# Open the URL printed by Vite
 ```
 
 ---
@@ -178,7 +185,7 @@ npm run dev
 ## Repository Structure
 
 ```
-sensensiblegeometry/
+sensiblegeometry/
 ├── README.md                  # Project documentation
 ├── LICENSE                    # MIT License
 ├── assets/                    # Project diagrams and visual assets
@@ -201,10 +208,10 @@ sensensiblegeometry/
 If you find this software or platform helpful in your research, please cite:
 
 ```bibtex
-@software{sensensiblegeometry2026,
+@software{sensiblegeometry2026,
   author = {Oduniyi, Erick},
-  title = {{SensensibleGeometry}: Multimodal Spatial Computing and Geometric Neural Control Platform},
-  url = {https://github.com/intelligent-interfaces/sensensiblegeometry},
+  title = {{SensibleGeometry}: Multimodal Spatial Computing and Geometric Neural Control Platform},
+  url = {https://github.com/Intelligent-Interfaces/sensiblegeometry},
   year = {2026}
 }
 ```

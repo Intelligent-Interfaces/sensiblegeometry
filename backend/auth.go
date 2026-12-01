@@ -45,7 +45,7 @@ func AuthMiddleware(next http.Handler) http.Handler {
 		// Stub user for development
 		user := &User{
 			ID:    "stub-user-id",
-			Email: "operator@sensensblegeometry.lab",
+			Email: "operator@sensiblegeometry.lab",
 		}
 
 		// Attach user to context

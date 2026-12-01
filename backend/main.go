@@ -11,7 +11,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
-	pb "sensensblegeometry-backend/proto"
+	pb "sensiblegeometry-backend/proto"
 )
 
 var upgrader = websocket.Upgrader{
@@ -82,7 +82,7 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request, grpcClient pb.Analy
 }
 
 func main() {
-	fmt.Println("Sensensble Geometry Backend Gateway starting...")
+	fmt.Println("SensibleGeometry Backend Gateway starting...")
 
 	// Initialize the database connection
 	InitDB()

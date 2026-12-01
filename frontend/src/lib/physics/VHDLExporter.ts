@@ -6,7 +6,7 @@
 
 export function generateVHDLMultivectorMultiplier(): string {
   return `-- =============================================================================
--- Sensensible Geometry: Cl(3,0) Geometric Product Multiplier Specification
+-- SensibleGeometry: Cl(3,0) Geometric Product Multiplier Specification
 -- Entity: clifford_multiplier
 -- Description: Combinational hardware multiplier for 8-component multivectors in Cl(3,0).
 -- =============================================================================
