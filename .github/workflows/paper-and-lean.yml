@@ -1,4 +1,4 @@
-name: Paper Compilation & Lean Formalization CI
+name: Paper Compilation and Lean Formalization CI
 
 on:
   push:
@@ -16,7 +16,7 @@ on:
 
 jobs:
   paper:
-    name: Compile & Publish LaTeX Papers
+    name: Compile and Publish LaTeX Papers
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -60,5 +60,5 @@ jobs:
         run: lean --version
 
       # When proofs/ lakefile.lean is present:
-      # - name: Build & Verify Lean Proofs
+      # - name: Build and Verify Lean Proofs
       #   run: cd proofs && lake build
