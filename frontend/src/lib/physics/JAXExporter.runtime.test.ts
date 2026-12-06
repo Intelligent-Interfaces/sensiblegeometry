@@ -1,14 +1,23 @@
 /// <reference types="node" />
 import { describe, it, expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { generateJAX, type JAXNetworkLayer } from './JAXExporter';
 
 const allGrades = { scalar: true, vector: true, bivector: true, trivector: true };
 const scalarAndVector = { scalar: true, vector: true, bivector: false, trivector: false };
 
+function resolvePythonBin(): string {
+  if (process.env.PYTHON) return process.env.PYTHON;
+  const repoVenvPython = resolve(process.cwd(), '../.venv/bin/python3');
+  if (existsSync(repoVenvPython)) return repoVenvPython;
+  return 'python3';
+}
+
 function runGeneratedJaxPython(generatedCode: string, harnessCode: string): string {
   const script = `${generatedCode}\n\n${harnessCode}\n`;
-  return execFileSync('python3', ['-'], {
+  return execFileSync(resolvePythonBin(), ['-'], {
     input: script,
     encoding: 'utf-8',
     timeout: 60_000,

@@ -68,11 +68,16 @@ Conformance tests in both TypeScript (`vitest`) and Python (`research/python/cli
 
 ### 1. Build the Rust/WebAssembly Engine & Launch Frontend
 
-Requires Rust (`wasm32-unknown-unknown` target), `wasm-pack`, and Node.js:
+Requires Rust (`wasm32-unknown-unknown` target), `wasm-pack`, Node.js, and Python 3.11+ (for the JAX/Flax runtime export tests executed by `npm test`):
 
 ```bash
 git clone https://github.com/Intelligent-Interfaces/sensiblegeometry.git
 cd sensiblegeometry
+
+# Provision Python test dependencies for JAX/Flax export runtime tests
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r frontend/requirements-test.txt
 
 cd engine
 cargo test
@@ -84,6 +89,8 @@ npm run check
 npm test
 npm run dev
 ```
+
+*(The JAX runtime test suite automatically uses `$PYTHON`, the root `.venv/bin/python3` if present, or `python3` on `PATH`.)*
 
 ### 2. Rust Engine Example (`engine/src/lib.rs`)
 

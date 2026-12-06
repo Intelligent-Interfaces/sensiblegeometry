@@ -1,0 +1,3 @@
+# Runtime dependencies for frontend JAX export validation tests
+jax>=0.4.20
+flax>=0.8.0
