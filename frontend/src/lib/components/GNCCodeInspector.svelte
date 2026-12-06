@@ -87,10 +87,7 @@
       const dim = gradesDim(layer.grades);
       lines.push(`    # Layer ${i}: ${layer.type} (${layer.nodes} nodes, grade_dim=${dim})`);
       if (layer.type === 'ltc_recurrent') {
-        lines.push(`    ltc_w${i}: jnp.ndarray = nn.initializers.glorot_normal()(jax.random.PRNGKey(${i}), (${layer.nodes}, ${dim}, 8))`);
         lines.push(`    ltc_tau${i}: float = ${layer.tau}`);
-      } else if (layer.type !== 'input') {
-        lines.push(`    w${i}: jnp.ndarray = nn.initializers.glorot_normal()(jax.random.PRNGKey(${i}), (${layer.nodes}, ${dim}, 8))`);
       }
     });
 
@@ -98,22 +95,29 @@
     lines.push('    @nn.compact');
     lines.push('    def __call__(self, x: jnp.ndarray, hidden: jnp.ndarray, dt: float) -> tuple:');
     lines.push('        """');
-    lines.push('        Forward pass with continuous-time Fused ODE solver.');
+    lines.push('        Forward pass with Euler-style liquid time-constant update.');
     lines.push('        Args:');
     lines.push('            x: Input multivector [batch, 8]');
-    lines.push('            hidden: Recurrent hidden state [batch, nodes, 8]');
-    lines.push('            dt: ODE step size');
+    lines.push('            hidden: Recurrent hidden state [batch, num_ltc_layers, 8]');
+    lines.push('            dt: Step size');
     lines.push('        Returns: (output_mv, new_hidden)');
     lines.push('        """');
+    lines.push('        hidden_new = hidden');
 
-    layers.filter(l => l.type === 'ltc_recurrent').forEach((layer, i) => {
-      lines.push(`        # LTC Euler-style update with input-dependent liquid_tau`);
-      lines.push(`        f_coupling = clifford_product(self.ltc_w${i}, x)`);
-      lines.push(`        f_val = geometric_sigmoid(f_coupling + 0.5 * hidden[:, ${i}])`);
+    const ltcLayers = layers
+      .map((layer, origIdx) => ({ layer, origIdx }))
+      .filter(({ layer }) => layer.type === 'ltc_recurrent');
+
+    ltcLayers.forEach(({ layer, origIdx }, slotIdx) => {
+      lines.push(`        # Layer ${origIdx} (${layer.nodes} nodes): LTC Euler-style update with input-dependent liquid_tau`);
+      lines.push(`        ltc_w${origIdx} = self.param("ltc_w${origIdx}", nn.initializers.glorot_normal(), (1, 8))`);
+      lines.push(`        ltc_b${origIdx} = self.param("ltc_b${origIdx}", nn.initializers.zeros, (1, 8))`);
+      lines.push(`        f_coupling = clifford_product(ltc_w${origIdx}, x) + ltc_b${origIdx}`);
+      lines.push(`        f_val = geometric_sigmoid(f_coupling + 0.5 * hidden_new[:, ${slotIdx}])`);
       lines.push(`        f_norm = jnp.sum(jnp.abs(f_val[..., :4]), axis=-1, keepdims=True)`);
-      lines.push(`        liquid_tau = 1.0 / (1.0 / self.ltc_tau${i} + f_norm)`);
-      lines.push(`        hidden_new = hidden.at[:, ${i}].set(`);
-      lines.push(`            hidden[:, ${i}] + dt * (-hidden[:, ${i}] / liquid_tau + f_val)`);
+      lines.push(`        liquid_tau = 1.0 / (1.0 / self.ltc_tau${origIdx} + f_norm)`);
+      lines.push(`        hidden_new = hidden_new.at[:, ${slotIdx}].set(`);
+      lines.push(`            hidden_new[:, ${slotIdx}] + dt * (-hidden_new[:, ${slotIdx}] / liquid_tau + f_val)`);
       lines.push(`        )`);
     });
 
