@@ -15,9 +15,22 @@ export function gradesDim(grades: JAXNetworkLayer['grades']): number {
   );
 }
 
+export function gradeMask(grades: JAXNetworkLayer['grades']): number[] {
+  return [
+    grades.scalar ? 1.0 : 0.0,
+    grades.vector ? 1.0 : 0.0,
+    grades.vector ? 1.0 : 0.0,
+    grades.vector ? 1.0 : 0.0,
+    grades.bivector ? 1.0 : 0.0,
+    grades.bivector ? 1.0 : 0.0,
+    grades.bivector ? 1.0 : 0.0,
+    grades.trivector ? 1.0 : 0.0,
+  ];
+}
+
 /**
- * Generates executable Flax/JAX code matching the configured layer sequence and
- * per-layer node widths, handling architectures with zero or multiple LTC layers.
+ * Generates executable Flax/JAX code faithful to configured layer types, per-layer
+ * node widths, grade masks, activations, and optional LTC recurrent states.
  */
 export function generateJAX(layers: JAXNetworkLayer[]): string {
   const lines: string[] = [];
@@ -50,8 +63,22 @@ export function generateJAX(layers: JAXNetworkLayer[]): string {
   lines.push('    ], axis=-1)');
   lines.push('    return res');
   lines.push('');
-  lines.push('# ── Activation ───────────────────────────────────────────────────────────');
-  lines.push('def geometric_sigmoid(x: jnp.ndarray) -> jnp.ndarray:');
+  lines.push('def clifford_linear(h: jnp.ndarray, w: jnp.ndarray, b: jnp.ndarray) -> jnp.ndarray:');
+  lines.push('    """Multivector linear layer: h [batch, in_n, 8], w [in_n, out_n, 8], b [1, out_n, 8]."""');
+  lines.push('    return jnp.sum(clifford_product(w[None, :, :, :], h[:, :, None, :]), axis=1) + b');
+  lines.push('');
+  lines.push('# ── Activations ──────────────────────────────────────────────────────────');
+  lines.push('def apply_activation(x: jnp.ndarray, name: str) -> jnp.ndarray:');
+  lines.push('    if name in ("identity", "linear"):');
+  lines.push('        return x');
+  lines.push('    if name in ("tanh", "geometric_tanh"):');
+  lines.push('        return jnp.tanh(x)');
+  lines.push('    if name in ("relu", "geometric_relu"):');
+  lines.push('        return jax.nn.relu(x)');
+  lines.push('    if name in ("swish", "silu"):');
+  lines.push('        return jax.nn.swish(x)');
+  lines.push('    if name == "gelu":');
+  lines.push('        return jax.nn.gelu(x)');
   lines.push('    return jax.nn.sigmoid(x) - 0.5');
   lines.push('');
   lines.push('# ── Network Architecture ─────────────────────────────────────────────────');
@@ -62,11 +89,16 @@ export function generateJAX(layers: JAXNetworkLayer[]): string {
   layers.forEach((layer, i) => {
     const dim = gradesDim(layer.grades);
     const width = Math.max(1, Math.floor(layer.nodes || 1));
-    lines.push(`    # Layer ${i}: ${layer.type} (${width} nodes, grade_dim=${dim})`);
+    lines.push(`    # Layer ${i}: ${layer.type} (${width} nodes, grade_dim=${dim}, act=${layer.activation})`);
     if (layer.type === 'ltc_recurrent') {
       lines.push(`    ltc_tau${i}: float = ${layer.tau}`);
     }
   });
+
+  const inputLayer = layers.find(l => l.type === 'input');
+  const inputWidth = Math.max(1, Math.floor(inputLayer?.nodes || 1));
+  const lastLayer = layers[layers.length - 1];
+  const outputWidth = Math.max(1, Math.floor(lastLayer?.nodes || 1));
 
   lines.push('');
   lines.push('    @nn.compact');
@@ -77,54 +109,63 @@ export function generateJAX(layers: JAXNetworkLayer[]): string {
   lines.push('        dt: float = 0.016,');
   lines.push('    ) -> Tuple[jnp.ndarray, Tuple[jnp.ndarray, ...]]:');
   lines.push('        """');
-  lines.push('        Forward pass respecting configured layer widths and optional LTC state.');
+  lines.push('        Forward pass preserving configured input/output widths, grade masks, and activations.');
   lines.push('        Args:');
-  lines.push('            x: Input multivector [batch, 8]');
+  lines.push(`            x: Input multivector tensor [batch, ${inputWidth}, 8] (or [batch, 8] if width == 1)`);
   lines.push('            hidden: Sequence of per-LTC-layer states, each [batch, nodes, 8]');
   lines.push('            dt: Step size');
-  lines.push('        Returns: (output_mv [batch, 8], next_hidden tuple)');
+  lines.push(`        Returns: (output_mv [batch, ${outputWidth}, 8], next_hidden tuple)`);
   lines.push('        """');
-  lines.push('        h = x[:, None, :]  # [batch, 1, 8]');
+  lines.push('        h = x[:, None, :] if x.ndim == 2 else x');
+  lines.push(`        if h.shape[1] != ${inputWidth}:`);
+  lines.push(`            raise ValueError(f"Expected input width ${inputWidth}, got {h.shape[1]}")`);
   lines.push('        next_hidden = []');
 
+  let prevWidth = inputWidth;
   let ltcSlot = 0;
+
   layers.forEach((layer, i) => {
     const width = Math.max(1, Math.floor(layer.nodes || 1));
+    const maskStr = `[${gradeMask(layer.grades).join(', ')}]`;
+    const act = layer.activation || (layer.type === 'input' || layer.type === 'output' ? 'identity' : 'geometric_sigmoid');
+
     if (layer.type === 'input') {
       lines.push(`        # Layer ${i}: input (${width} nodes)`);
-      if (width > 1) {
-        lines.push(`        h = jnp.broadcast_to(h, (x.shape[0], ${width}, 8))`);
-      }
+      lines.push(`        mask_${i} = jnp.array(${maskStr}, dtype=h.dtype)`);
+      lines.push(`        h = apply_activation(h, "${act}") * mask_${i}`);
+      prevWidth = width;
     } else if (layer.type === 'ltc_recurrent') {
       const slot = ltcSlot++;
-      lines.push(`        # Layer ${i}: ltc_recurrent (${width} nodes) with input-dependent liquid_tau`);
-      lines.push(`        ltc_w${i} = self.param("ltc_w${i}", nn.initializers.glorot_normal(), (1, ${width}, 8))`);
+      lines.push(`        # Layer ${i}: ltc_recurrent (${prevWidth} -> ${width} nodes, act=${act})`);
+      lines.push(`        ltc_w${i} = self.param("ltc_w${i}", nn.initializers.glorot_normal(), (${prevWidth}, ${width}, 8))`);
       lines.push(`        ltc_b${i} = self.param("ltc_b${i}", nn.initializers.zeros, (1, ${width}, 8))`);
-      lines.push(`        prev_h${i} = hidden[${slot}] if len(hidden) > ${slot} else jnp.zeros((x.shape[0], ${width}, 8))`);
-      lines.push(`        pooled_${i} = jnp.mean(h, axis=1, keepdims=True)`);
-      lines.push(`        f_coupling = clifford_product(ltc_w${i}, pooled_${i}) + ltc_b${i}`);
-      lines.push(`        f_val = geometric_sigmoid(f_coupling + 0.5 * prev_h${i})`);
+      lines.push(`        mask_${i} = jnp.array(${maskStr}, dtype=h.dtype)`);
+      lines.push(`        prev_h${i} = hidden[${slot}] if len(hidden) > ${slot} else jnp.zeros((h.shape[0], ${width}, 8), dtype=h.dtype)`);
+      lines.push(`        f_coupling = clifford_linear(h, ltc_w${i}, ltc_b${i})`);
+      lines.push(`        f_val = apply_activation(f_coupling + 0.5 * prev_h${i}, "${act}") * mask_${i}`);
       lines.push(`        f_norm = jnp.sum(jnp.abs(f_val[..., :4]), axis=-1, keepdims=True)`);
       lines.push(`        liquid_tau = 1.0 / (1.0 / self.ltc_tau${i} + f_norm)`);
-      lines.push(`        h = prev_h${i} + dt * (-prev_h${i} / liquid_tau + f_val)`);
+      lines.push(`        h = (prev_h${i} + dt * (-prev_h${i} / liquid_tau + f_val)) * mask_${i}`);
       lines.push(`        next_hidden.append(h)`);
+      prevWidth = width;
     } else if (layer.type === 'clifford_hidden') {
-      lines.push(`        # Layer ${i}: clifford_hidden (${width} nodes)`);
-      lines.push(`        w${i} = self.param("w${i}", nn.initializers.glorot_normal(), (1, ${width}, 8))`);
+      lines.push(`        # Layer ${i}: clifford_hidden (${prevWidth} -> ${width} nodes, act=${act})`);
+      lines.push(`        w${i} = self.param("w${i}", nn.initializers.glorot_normal(), (${prevWidth}, ${width}, 8))`);
       lines.push(`        b${i} = self.param("b${i}", nn.initializers.zeros, (1, ${width}, 8))`);
-      lines.push(`        pooled_${i} = jnp.mean(h, axis=1, keepdims=True)`);
-      lines.push(`        h = geometric_sigmoid(clifford_product(w${i}, pooled_${i}) + b${i})`);
+      lines.push(`        mask_${i} = jnp.array(${maskStr}, dtype=h.dtype)`);
+      lines.push(`        h = apply_activation(clifford_linear(h, w${i}, b${i}), "${act}") * mask_${i}`);
+      prevWidth = width;
     } else {
-      // output or other projection layer
-      lines.push(`        # Layer ${i}: ${layer.type} (${width} nodes)`);
-      lines.push(`        w${i} = self.param("w${i}", nn.initializers.glorot_normal(), (1, ${width}, 8))`);
+      lines.push(`        # Layer ${i}: ${layer.type} (${prevWidth} -> ${width} nodes, act=${act})`);
+      lines.push(`        w${i} = self.param("w${i}", nn.initializers.glorot_normal(), (${prevWidth}, ${width}, 8))`);
       lines.push(`        b${i} = self.param("b${i}", nn.initializers.zeros, (1, ${width}, 8))`);
-      lines.push(`        pooled_${i} = jnp.mean(h, axis=1, keepdims=True)`);
-      lines.push(`        h = clifford_product(w${i}, pooled_${i}) + b${i}`);
+      lines.push(`        mask_${i} = jnp.array(${maskStr}, dtype=h.dtype)`);
+      lines.push(`        h = apply_activation(clifford_linear(h, w${i}, b${i}), "${act}") * mask_${i}`);
+      prevWidth = width;
     }
   });
 
-  lines.push('        return jnp.mean(h, axis=1), tuple(next_hidden)');
+  lines.push('        return h, tuple(next_hidden)');
   lines.push('');
   lines.push('# ── Training Step Example ────────────────────────────────────────────────');
   lines.push('def train_step(params, batch, lr):');
