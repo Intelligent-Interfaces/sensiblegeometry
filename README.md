@@ -95,7 +95,7 @@ let v_rotated = rotor.geometric_product(&v).geometric_product(&rotor_dag);
 
 ### 3. Offline PyTorch Research Module (`research/python/clifford_ltc.py`)
 
-Install Python dependencies in a virtual environment first (`torch` and `numpy`):
+From the **repository root** (run `cd ..` if continuing from `frontend/`), install Python dependencies in a virtual environment (`torch` and `numpy`):
 
 ```bash
 python3 -m venv .venv
@@ -127,6 +127,8 @@ python3 research/python/clifford_ltc.py
 ```
 
 ### 4. Development Backend Gateway (`backend/`)
+
+From the **repository root**:
 
 ```bash
 cd backend
