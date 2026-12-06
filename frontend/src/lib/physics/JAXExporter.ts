@@ -4,6 +4,27 @@ export interface JAXNetworkLayer {
   grades: { scalar: boolean; vector: boolean; bivector: boolean; trivector: boolean };
   tau: number;
   activation: string;
+  initialization?: string;
+  normalization?: boolean;
+  dropout?: number;
+}
+
+export function initializerExpr(initialization?: string): string {
+  switch (initialization) {
+    case 'glorot_uniform':
+      return 'nn.initializers.glorot_uniform()';
+    case 'he_normal':
+      return 'nn.initializers.he_normal()';
+    case 'he_uniform':
+      return 'nn.initializers.he_uniform()';
+    case 'lecun_normal':
+      return 'nn.initializers.lecun_normal()';
+    case 'dirac':
+      return 'dirac_init';
+    case 'glorot_normal':
+    default:
+      return 'nn.initializers.glorot_normal()';
+  }
 }
 
 export function gradesDim(grades: JAXNetworkLayer['grades']): number {
@@ -67,6 +88,19 @@ export function generateJAX(layers: JAXNetworkLayer[]): string {
   lines.push('    """Multivector linear layer: h [batch, in_n, 8], w [in_n, out_n, 8], b [1, out_n, 8]."""');
   lines.push('    return jnp.sum(clifford_product(w[None, :, :, :], h[:, :, None, :]), axis=1) + b');
   lines.push('');
+  lines.push('# ── Initializers & Regularization ────────────────────────────────────────');
+  lines.push('def dirac_init(key, shape, dtype=jnp.float32):');
+  lines.push('    """Identity-scalar diagonal initializer in Cl(3,0)."""');
+  lines.push('    w = jnp.zeros(shape, dtype=dtype)');
+  lines.push('    diag = min(shape[0], shape[1])');
+  lines.push('    idx = jnp.arange(diag)');
+  lines.push('    return w.at[idx, idx, 0].set(1.0)');
+  lines.push('');
+  lines.push('def geometric_layer_norm(x: jnp.ndarray, eps: float = 1e-6) -> jnp.ndarray:');
+  lines.push('    """Rotation-equivariant RMS normalization over Cl(3,0) multivector components."""');
+  lines.push('    rms = jnp.sqrt(jnp.mean(x ** 2, axis=-1, keepdims=True) + eps)');
+  lines.push('    return x / rms');
+  lines.push('');
   lines.push('# ── Activations ──────────────────────────────────────────────────────────');
   lines.push('def apply_activation(x: jnp.ndarray, name: str) -> jnp.ndarray:');
   lines.push('    if name in ("identity", "linear"):');
@@ -89,7 +123,10 @@ export function generateJAX(layers: JAXNetworkLayer[]): string {
   layers.forEach((layer, i) => {
     const dim = gradesDim(layer.grades);
     const width = Math.max(1, Math.floor(layer.nodes || 1));
-    lines.push(`    # Layer ${i}: ${layer.type} (${width} nodes, grade_dim=${dim}, act=${layer.activation})`);
+    const initName = layer.initialization || 'glorot_normal';
+    const normStr = layer.normalization ? 'on' : 'off';
+    const dropRate = Math.max(0, Math.min(0.99, Number(layer.dropout || 0)));
+    lines.push(`    # Layer ${i}: ${layer.type} (${width} nodes, grade_dim=${dim}, act=${layer.activation}, init=${initName}, norm=${normStr}, dropout=${dropRate})`);
     if (layer.type === 'ltc_recurrent') {
       lines.push(`    ltc_tau${i}: float = ${layer.tau}`);
     }
@@ -107,13 +144,15 @@ export function generateJAX(layers: JAXNetworkLayer[]): string {
   lines.push('        x: jnp.ndarray,');
   lines.push('        hidden: Sequence[jnp.ndarray] = (),');
   lines.push('        dt: float = 0.016,');
+  lines.push('        deterministic: bool = True,');
   lines.push('    ) -> Tuple[jnp.ndarray, Tuple[jnp.ndarray, ...]]:');
   lines.push('        """');
-  lines.push('        Forward pass preserving configured input/output widths, grade masks, and activations.');
+  lines.push('        Forward pass preserving configured widths, grade masks, activations, initializers, and regularization.');
   lines.push('        Args:');
   lines.push(`            x: Input multivector tensor [batch, ${inputWidth}, 8] (or [batch, 8] if width == 1)`);
   lines.push('            hidden: Sequence of per-LTC-layer states, each [batch, nodes, 8]');
   lines.push('            dt: Step size');
+  lines.push('            deterministic: When False, applies configured dropout (requires rngs={"dropout": key})');
   lines.push(`        Returns: (output_mv [batch, ${outputWidth}, 8], next_hidden tuple)`);
   lines.push('        """');
   lines.push('        h = x[:, None, :] if x.ndim == 2 else x');
@@ -128,16 +167,25 @@ export function generateJAX(layers: JAXNetworkLayer[]): string {
     const width = Math.max(1, Math.floor(layer.nodes || 1));
     const maskStr = `[${gradeMask(layer.grades).join(', ')}]`;
     const act = layer.activation || (layer.type === 'input' || layer.type === 'output' ? 'identity' : 'geometric_sigmoid');
+    const init = initializerExpr(layer.initialization);
+    const useNorm = Boolean(layer.normalization);
+    const dropRate = Math.max(0, Math.min(0.99, Number(layer.dropout || 0)));
 
     if (layer.type === 'input') {
       lines.push(`        # Layer ${i}: input (${width} nodes)`);
       lines.push(`        mask_${i} = jnp.array(${maskStr}, dtype=h.dtype)`);
       lines.push(`        h = apply_activation(h, "${act}") * mask_${i}`);
+      if (useNorm) {
+        lines.push(`        h = geometric_layer_norm(h) * mask_${i}`);
+      }
+      if (dropRate > 0) {
+        lines.push(`        h = nn.Dropout(rate=${dropRate})(h, deterministic=deterministic)`);
+      }
       prevWidth = width;
     } else if (layer.type === 'ltc_recurrent') {
       const slot = ltcSlot++;
-      lines.push(`        # Layer ${i}: ltc_recurrent (${prevWidth} -> ${width} nodes, act=${act})`);
-      lines.push(`        ltc_w${i} = self.param("ltc_w${i}", nn.initializers.glorot_normal(), (${prevWidth}, ${width}, 8))`);
+      lines.push(`        # Layer ${i}: ltc_recurrent (${prevWidth} -> ${width} nodes, act=${act}, init=${layer.initialization || 'glorot_normal'})`);
+      lines.push(`        ltc_w${i} = self.param("ltc_w${i}", ${init}, (${prevWidth}, ${width}, 8))`);
       lines.push(`        ltc_b${i} = self.param("ltc_b${i}", nn.initializers.zeros, (1, ${width}, 8))`);
       lines.push(`        mask_${i} = jnp.array(${maskStr}, dtype=h.dtype)`);
       lines.push(`        prev_h${i} = hidden[${slot}] if len(hidden) > ${slot} else jnp.zeros((h.shape[0], ${width}, 8), dtype=h.dtype)`);
@@ -146,21 +194,39 @@ export function generateJAX(layers: JAXNetworkLayer[]): string {
       lines.push(`        f_norm = jnp.sum(jnp.abs(f_val[..., :4]), axis=-1, keepdims=True)`);
       lines.push(`        liquid_tau = 1.0 / (1.0 / self.ltc_tau${i} + f_norm)`);
       lines.push(`        h = (prev_h${i} + dt * (-prev_h${i} / liquid_tau + f_val)) * mask_${i}`);
+      if (useNorm) {
+        lines.push(`        h = geometric_layer_norm(h) * mask_${i}`);
+      }
+      if (dropRate > 0) {
+        lines.push(`        h = nn.Dropout(rate=${dropRate})(h, deterministic=deterministic)`);
+      }
       lines.push(`        next_hidden.append(h)`);
       prevWidth = width;
     } else if (layer.type === 'clifford_hidden') {
-      lines.push(`        # Layer ${i}: clifford_hidden (${prevWidth} -> ${width} nodes, act=${act})`);
-      lines.push(`        w${i} = self.param("w${i}", nn.initializers.glorot_normal(), (${prevWidth}, ${width}, 8))`);
+      lines.push(`        # Layer ${i}: clifford_hidden (${prevWidth} -> ${width} nodes, act=${act}, init=${layer.initialization || 'glorot_normal'})`);
+      lines.push(`        w${i} = self.param("w${i}", ${init}, (${prevWidth}, ${width}, 8))`);
       lines.push(`        b${i} = self.param("b${i}", nn.initializers.zeros, (1, ${width}, 8))`);
       lines.push(`        mask_${i} = jnp.array(${maskStr}, dtype=h.dtype)`);
       lines.push(`        h = apply_activation(clifford_linear(h, w${i}, b${i}), "${act}") * mask_${i}`);
+      if (useNorm) {
+        lines.push(`        h = geometric_layer_norm(h) * mask_${i}`);
+      }
+      if (dropRate > 0) {
+        lines.push(`        h = nn.Dropout(rate=${dropRate})(h, deterministic=deterministic)`);
+      }
       prevWidth = width;
     } else {
-      lines.push(`        # Layer ${i}: ${layer.type} (${prevWidth} -> ${width} nodes, act=${act})`);
-      lines.push(`        w${i} = self.param("w${i}", nn.initializers.glorot_normal(), (${prevWidth}, ${width}, 8))`);
+      lines.push(`        # Layer ${i}: ${layer.type} (${prevWidth} -> ${width} nodes, act=${act}, init=${layer.initialization || 'glorot_normal'})`);
+      lines.push(`        w${i} = self.param("w${i}", ${init}, (${prevWidth}, ${width}, 8))`);
       lines.push(`        b${i} = self.param("b${i}", nn.initializers.zeros, (1, ${width}, 8))`);
       lines.push(`        mask_${i} = jnp.array(${maskStr}, dtype=h.dtype)`);
       lines.push(`        h = apply_activation(clifford_linear(h, w${i}, b${i}), "${act}") * mask_${i}`);
+      if (useNorm) {
+        lines.push(`        h = geometric_layer_norm(h) * mask_${i}`);
+      }
+      if (dropRate > 0) {
+        lines.push(`        h = nn.Dropout(rate=${dropRate})(h, deterministic=deterministic)`);
+      }
       prevWidth = width;
     }
   });
@@ -168,11 +234,27 @@ export function generateJAX(layers: JAXNetworkLayer[]): string {
   lines.push('        return h, tuple(next_hidden)');
   lines.push('');
   lines.push('# ── Training Step Example ────────────────────────────────────────────────');
-  lines.push('def train_step(params, batch, lr):');
+  lines.push('def train_step(params, batch, lr, rng=None):');
   lines.push('    def loss_fn(params):');
-  lines.push('        pred, _ = CliffordLTCNetwork().apply(params, batch["wind"], batch.get("hidden", ()), batch["dt"])');
-  lines.push('        strain = jnp.mean(jnp.sum((pred - batch["target"]) ** 2, axis=-1))');
-  lines.push('        equiv_error = jnp.mean(jnp.abs(jnp.linalg.norm(pred, axis=-1) - jnp.linalg.norm(batch["target"], axis=-1)))');
+  lines.push('        apply_kwargs = {"deterministic": rng is None}');
+  lines.push('        if rng is not None:');
+  lines.push('            apply_kwargs["rngs"] = {"dropout": rng}');
+  lines.push('        pred, _ = CliffordLTCNetwork().apply(');
+  lines.push('            params,');
+  lines.push('            batch["wind"],');
+  lines.push('            batch.get("hidden", ()),');
+  lines.push('            batch["dt"],');
+  lines.push('            **apply_kwargs,');
+  lines.push('        )');
+  lines.push('        target = batch["target"]');
+  lines.push('        if target.ndim == 2:');
+  lines.push('            target = target[:, None, :]');
+  lines.push('        if pred.shape != target.shape:');
+  lines.push('            raise ValueError(f"Expected target shape {pred.shape}, got {target.shape}")');
+  lines.push('        strain = jnp.mean(jnp.sum((pred - target) ** 2, axis=-1))');
+  lines.push('        pred_norm = jnp.sqrt(jnp.sum(pred ** 2, axis=-1) + 1e-12)');
+  lines.push('        target_norm = jnp.sqrt(jnp.sum(target ** 2, axis=-1) + 1e-12)');
+  lines.push('        equiv_error = jnp.mean(jnp.abs(pred_norm - target_norm))');
   lines.push('        return strain + 0.1 * equiv_error');
   lines.push('    grads = jax.grad(loss_fn)(params)');
   lines.push('    return jax.tree_util.tree_map(lambda p, g: p - lr * g, params, grads)');

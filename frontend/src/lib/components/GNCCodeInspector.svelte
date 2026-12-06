@@ -52,6 +52,9 @@
         grades: l.grades,
         tau: l.tau,
         activation: l.activation,
+        initialization: l.initialization ?? 'glorot_normal',
+        normalization: Boolean(l.normalization),
+        dropout: l.dropout ?? 0,
       })),
     }, null, 2);
   }
