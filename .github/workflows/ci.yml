@@ -55,6 +55,7 @@ jobs:
         run: |
           go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
           cd backend && golangci-lint run
+      - run: cd backend && go test -v ./...
       - run: cd backend && go build -v ./...
 
   ml:
