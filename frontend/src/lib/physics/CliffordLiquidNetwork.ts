@@ -184,7 +184,7 @@ export class CliffordLTCNode {
         const f_norm = Math.abs(f_val.s) + Math.abs(f_val.x) + Math.abs(f_val.y) + Math.abs(f_val.z);
         const liquid_tau = 1.0 / (1.0 / this.tau + f_norm);
         
-        const decay = this.state.scale(-1.0 / this.tau);
+        const decay = this.state.scale(-1.0 / liquid_tau);
         const delta = decay.add(f_val).scale(dt);
         
         this.state = this.state.add(delta);

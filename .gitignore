@@ -29,7 +29,8 @@ backend/*.out
 engine/target/
 **/*.rs.bk
 
-# ML Copilot (Python)
+# ML Copilot / Python
+.venv/
 ml/venv/
 ml/env/
 ml/.pytest_cache/

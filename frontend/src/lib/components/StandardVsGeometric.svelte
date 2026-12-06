@@ -7,12 +7,13 @@
   import Tooltip from './ui/Tooltip.svelte';
   import RichText from './ui/RichText.svelte';
   import Katex from './ui/Katex.svelte';
-  import { domainState } from '../domainState.svelte';
+  import { domainState, getDomainMetricUnits } from '../domainState.svelte';
 
-  let trackingError = $derived(domainState.liveMetrics ? domainState.liveMetrics.trackingError.toFixed(2) : '0.00');
-  let cumulativeDrift = $derived(domainState.liveMetrics ? domainState.liveMetrics.cumulativeDeviation.toFixed(1) : '0.0');
-  let responseTime = $derived(domainState.liveMetrics ? (domainState.liveMetrics.responseTime * 1000).toFixed(0) : '0');
-  let currentParams = $derived(domainState.liveMetrics ? domainState.liveMetrics.parameterCount : 112);
+  let metricUnits = $derived(getDomainMetricUnits(domainState.activeDomain));
+  let hasLiveMetrics = $derived(domainState.liveMetrics !== null);
+  let trackingError = $derived(domainState.liveMetrics ? `${domainState.liveMetrics.trackingError.toFixed(2)} ${metricUnits.errorUnit}` : 'N/A');
+  let cumulativeDrift = $derived(domainState.liveMetrics ? `${domainState.liveMetrics.cumulativeDeviation.toFixed(1)} ${metricUnits.driftUnit}` : 'N/A');
+  let responseTime = $derived(domainState.liveMetrics ? `${(domainState.liveMetrics.responseTime * 1000).toFixed(0)} ms` : 'N/A');
 
   let inputDim = $state(3);
   let outputDim = $state(8);
@@ -44,37 +45,38 @@
     <!-- High-Level Live Summary -->
     <div class="bm-summary">
       <div class="stat-box">
-        <span class="stat-num highlight">{trackingError}m</span>
-        <span class="stat-label">Tracking Error</span>
+        <span class="stat-num highlight">{trackingError}</span>
+        <span class="stat-label">{hasLiveMetrics ? 'Tracking Error (Live Sim)' : 'Tracking Error (Unavailable)'}</span>
       </div>
       <div class="stat-box">
-        <span class="stat-num warn">{cumulativeDrift}m·s</span>
-        <span class="stat-label">Cumulative Drift</span>
+        <span class="stat-num warn">{cumulativeDrift}</span>
+        <span class="stat-label">{hasLiveMetrics ? 'Cumulative Drift (Live Sim)' : 'Cumulative Drift (Unavailable)'}</span>
       </div>
       <div class="stat-box">
-        <span class="stat-num exact">{responseTime}ms</span>
-        <span class="stat-label">Response Time</span>
+        <span class="stat-num exact">{responseTime}</span>
+        <span class="stat-label">{hasLiveMetrics ? 'Response Time (Live Sim)' : 'Response Time (Unavailable)'}</span>
       </div>
     </div>
 
+    <span class="panel-heading">Illustrative Static Comparison (Not Computed from Live Simulation)</span>
     <div class="card-comparison">
       <div class="comp-card standard">
         <span class="card-tag">Standard MLP</span>
         <div class="c-row"><span>Params:</span> <strong>1,543</strong></div>
-        <div class="c-row"><span>Equivariance:</span> <strong>36x Augmentation</strong></div>
+        <div class="c-row"><span>Equivariance:</span> <strong>36x Augmentation (Static)</strong></div>
       </div>
       <div class="vs-badge">VS</div>
       <div class="comp-card geometric active-card">
         <span class="card-tag">Clifford LTC (Proposed)</span>
         <div class="c-row"><span>Params:</span> <strong class="highlight">112</strong></div>
-        <div class="c-row"><span>Equivariance:</span> <strong class="highlight">Exact E(3) (0x Aug)</strong></div>
+        <div class="c-row"><span>Equivariance:</span> <strong class="highlight">Cl(3,0) Target (Unverified in UI)</strong></div>
       </div>
     </div>
   {/if}
 
   {#if activeTab === 'roc'}
     <div class="roc-panel">
-      <span class="panel-heading">P- vs. D-Bifurcation Discrimination ROC Curve</span>
+      <span class="panel-heading">P- vs. D-Bifurcation Discrimination ROC Curve (Illustrative Static Reference)</span>
       <div class="roc-svg-container">
         <svg viewBox="0 0 300 180" class="roc-chart">
           <!-- Grid lines -->
@@ -105,6 +107,7 @@
 
   {#if activeTab === 'significance'}
     <div class="details-table-wrapper">
+      <span class="panel-heading">Illustrative Static Protocol Reference (Unlinked to Live Simulation)</span>
       <table class="bm-table">
         <thead>
           <tr>
@@ -151,6 +154,7 @@
 
   {#if activeTab === 'ablations'}
     <div class="details-table-wrapper">
+      <span class="panel-heading">Illustrative Static Ablation Reference (Unlinked to Live Simulation)</span>
       <table class="bm-table">
         <thead>
           <tr>

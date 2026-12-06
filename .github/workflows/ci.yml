@@ -24,6 +24,13 @@ jobs:
         run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
       - name: Build Engine (WASM)
         run: cd engine && wasm-pack build --target web
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: frontend/requirements-test.txt
+      - name: Install JAX/Flax test dependencies
+        run: python -m pip install -r frontend/requirements-test.txt
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
@@ -55,6 +62,7 @@ jobs:
         run: |
           go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
           cd backend && golangci-lint run
+      - run: cd backend && go test -v ./...
       - run: cd backend && go build -v ./...
 
   ml:
