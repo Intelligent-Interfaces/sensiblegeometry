@@ -182,7 +182,7 @@ sensiblegeometry/
 ```bibtex
 @software{sensiblegeometry2026,
   author = {Oduniyi, Erick},
-  title = {{SensibleGeometry}: Geometric Algebra Spatial Computing and Neural Control Prototype},
+  title = {{SensibleGeometry}: Multimodal Spatial Computing and Geometric Neural Control Platform},
   url = {https://github.com/Intelligent-Interfaces/sensiblegeometry},
   year = {2026}
 }
