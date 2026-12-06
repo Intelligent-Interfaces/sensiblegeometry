@@ -107,11 +107,13 @@
     lines.push('        """');
 
     layers.filter(l => l.type === 'ltc_recurrent').forEach((layer, i) => {
-      lines.push(`        # LTC Fused Euler: x(t+dt) = x + dt*(-x/tau + f(x,I))`);
+      lines.push(`        # LTC Euler-style update with input-dependent liquid_tau`);
       lines.push(`        f_coupling = clifford_product(self.ltc_w${i}, x)`);
-      lines.push(`        f_val = geometric_sigmoid(f_coupling + hidden[:, ${i}])`);
+      lines.push(`        f_val = geometric_sigmoid(f_coupling + 0.5 * hidden[:, ${i}])`);
+      lines.push(`        f_norm = jnp.sum(jnp.abs(f_val[..., :4]), axis=-1, keepdims=True)`);
+      lines.push(`        liquid_tau = 1.0 / (1.0 / self.ltc_tau${i} + f_norm)`);
       lines.push(`        hidden_new = hidden.at[:, ${i}].set(`);
-      lines.push(`            hidden[:, ${i}] + dt * (-hidden[:, ${i}] / self.ltc_tau${i} + f_val)`);
+      lines.push(`            hidden[:, ${i}] + dt * (-hidden[:, ${i}] / liquid_tau + f_val)`);
       lines.push(`        )`);
     });
 
