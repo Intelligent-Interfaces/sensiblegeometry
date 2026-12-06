@@ -1,7 +1,9 @@
-# SensibleGeometry: Geometric Algebra Spatial Computing and Neural Control Prototype
+# SensibleGeometry
 
 <!-- rumdl-disable MD033 MD041 -->
-![SensibleGeometry Frontend Walkthrough](assets/frontend-walkthrough.gif)
+<div align="center">
+  <img alt="SensibleGeometry Frontend Walkthrough" src="assets/frontend-walkthrough.gif" />
+</div>
 
 <div align="center">
   <a href="https://github.com/Intelligent-Interfaces/sensiblegeometry"><img alt="Rust Engine" src="https://img.shields.io/badge/engine-Rust%20%2B%20Wasm-orange.svg"></a>
@@ -22,7 +24,9 @@ The name emphasizes sensible design and decision-making; it was inspired in part
 
 ## Interactive Studio Overview
 
-![SensibleGeometry Studio Views](assets/studio-views.gif)
+<div align="center">
+  <img alt="SensibleGeometry Studio Views" src="assets/studio-views.gif" />
+</div>
 
 ### Multi-Domain 3D Demos
 
