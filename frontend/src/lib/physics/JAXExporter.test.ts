@@ -67,6 +67,8 @@ describe('JAXExporter', () => {
     expect(code).toContain('target = target[:, None, :]');
     expect(code).toContain('if pred.shape != target.shape:');
     expect(code).toContain('raise ValueError(f"Expected target shape {pred.shape}, got {target.shape}")');
+    expect(code).toContain('equiv_error = jnp.mean((pred_norm - target_norm) ** 2)');
+    expect(code).toContain('HAS_DROPOUT = False');
   });
 
   it('honors per-layer initialization, geometric layer normalization, and dropout settings', () => {

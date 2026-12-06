@@ -193,14 +193,15 @@ export function generateJAX(layers: JAXNetworkLayer[]): string {
       lines.push(`        f_val = apply_activation(f_coupling + 0.5 * prev_h${i}, "${act}") * mask_${i}`);
       lines.push(`        f_norm = jnp.sum(jnp.abs(f_val[..., :4]), axis=-1, keepdims=True)`);
       lines.push(`        liquid_tau = 1.0 / (1.0 / self.ltc_tau${i} + f_norm)`);
-      lines.push(`        h = (prev_h${i} + dt * (-prev_h${i} / liquid_tau + f_val)) * mask_${i}`);
+      lines.push(`        state_${i} = (prev_h${i} + dt * (-prev_h${i} / liquid_tau + f_val)) * mask_${i}`);
+      lines.push(`        next_hidden.append(state_${i})`);
+      lines.push(`        h = state_${i}`);
       if (useNorm) {
         lines.push(`        h = geometric_layer_norm(h) * mask_${i}`);
       }
       if (dropRate > 0) {
         lines.push(`        h = nn.Dropout(rate=${dropRate})(h, deterministic=deterministic)`);
       }
-      lines.push(`        next_hidden.append(h)`);
       prevWidth = width;
     } else if (layer.type === 'clifford_hidden') {
       lines.push(`        # Layer ${i}: clifford_hidden (${prevWidth} -> ${width} nodes, act=${act}, init=${layer.initialization || 'glorot_normal'})`);
@@ -231,32 +232,54 @@ export function generateJAX(layers: JAXNetworkLayer[]): string {
     }
   });
 
+  const hasDropout = layers.some(l => Math.max(0, Math.min(0.99, Number(l.dropout || 0))) > 0);
+
   lines.push('        return h, tuple(next_hidden)');
   lines.push('');
-  lines.push('# ── Training Step Example ────────────────────────────────────────────────');
-  lines.push('def train_step(params, batch, lr, rng=None):');
-  lines.push('    def loss_fn(params):');
-  lines.push('        apply_kwargs = {"deterministic": rng is None}');
-  lines.push('        if rng is not None:');
-  lines.push('            apply_kwargs["rngs"] = {"dropout": rng}');
-  lines.push('        pred, _ = CliffordLTCNetwork().apply(');
-  lines.push('            params,');
-  lines.push('            batch["wind"],');
-  lines.push('            batch.get("hidden", ()),');
-  lines.push('            batch["dt"],');
-  lines.push('            **apply_kwargs,');
+  lines.push('# ── Training Loss & Step ─────────────────────────────────────────────────');
+  lines.push(`HAS_DROPOUT = ${hasDropout ? 'True' : 'False'}`);
+  lines.push('');
+  lines.push('def compute_loss(params, batch, rng=None):');
+  lines.push('    """');
+  lines.push('    MSE strain loss plus 0.1 * squared multivector norm error.');
+  lines.push('    Uses squared norm error (replacing absolute norm error) so the loss is');
+  lines.push('    smooth with zero gradient at an exact fit.');
+  lines.push('    When HAS_DROPOUT is True, training calls must pass a fresh JAX PRNG key');
+  lines.push('    via `rng` on every step.');
+  lines.push('    """');
+  lines.push('    if HAS_DROPOUT and rng is None:');
+  lines.push('        raise ValueError(');
+  lines.push('            "Dropout is enabled on one or more layers; pass a fresh JAX PRNG key "');
+  lines.push('            "via `rng` for each training step."');
   lines.push('        )');
-  lines.push('        target = batch["target"]');
-  lines.push('        if target.ndim == 2:');
-  lines.push('            target = target[:, None, :]');
-  lines.push('        if pred.shape != target.shape:');
-  lines.push('            raise ValueError(f"Expected target shape {pred.shape}, got {target.shape}")');
-  lines.push('        strain = jnp.mean(jnp.sum((pred - target) ** 2, axis=-1))');
-  lines.push('        pred_norm = jnp.sqrt(jnp.sum(pred ** 2, axis=-1) + 1e-12)');
-  lines.push('        target_norm = jnp.sqrt(jnp.sum(target ** 2, axis=-1) + 1e-12)');
-  lines.push('        equiv_error = jnp.mean(jnp.abs(pred_norm - target_norm))');
-  lines.push('        return strain + 0.1 * equiv_error');
-  lines.push('    grads = jax.grad(loss_fn)(params)');
+  lines.push('    apply_kwargs = {"deterministic": not HAS_DROPOUT}');
+  lines.push('    if HAS_DROPOUT:');
+  lines.push('        apply_kwargs["rngs"] = {"dropout": rng}');
+  lines.push('    pred, _ = CliffordLTCNetwork().apply(');
+  lines.push('        params,');
+  lines.push('        batch["wind"],');
+  lines.push('        batch.get("hidden", ()),');
+  lines.push('        batch["dt"],');
+  lines.push('        **apply_kwargs,');
+  lines.push('    )');
+  lines.push('    target = batch["target"]');
+  lines.push('    if target.ndim == 2:');
+  lines.push('        target = target[:, None, :]');
+  lines.push('    if pred.shape != target.shape:');
+  lines.push('        raise ValueError(f"Expected target shape {pred.shape}, got {target.shape}")');
+  lines.push('    strain = jnp.mean(jnp.sum((pred - target) ** 2, axis=-1))');
+  lines.push('    pred_norm = jnp.sqrt(jnp.sum(pred ** 2, axis=-1) + 1e-12)');
+  lines.push('    target_norm = jnp.sqrt(jnp.sum(target ** 2, axis=-1) + 1e-12)');
+  lines.push('    equiv_error = jnp.mean((pred_norm - target_norm) ** 2)');
+  lines.push('    return strain + 0.1 * equiv_error');
+  lines.push('');
+  lines.push('def train_step(params, batch, lr, rng=None):');
+  lines.push('    """');
+  lines.push('    Single gradient-descent step using `compute_loss` (MSE + 0.1 * squared norm error).');
+  lines.push('    Callers must supply a fresh JAX PRNG key (`rng`) for each training step');
+  lines.push('    whenever any layer has dropout enabled.');
+  lines.push('    """');
+  lines.push('    grads = jax.grad(compute_loss)(params, batch, rng)');
   lines.push('    return jax.tree_util.tree_map(lambda p, g: p - lr * g, params, grads)');
   return lines.join('\n');
 }
