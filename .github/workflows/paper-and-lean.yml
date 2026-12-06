@@ -46,7 +46,7 @@ jobs:
           path: research/basis_expansion_duality.pdf
 
   lean:
-    name: Verify Lean 4 Clifford Algebra Proofs
+    name: Lean 4 Environment Check (Proofs Pending)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -56,9 +56,11 @@ jobs:
           curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain leanprover/lean4:stable
           echo "$HOME/.elan/bin" >> $GITHUB_PATH
 
-      - name: Lean 4 Environment Info
-        run: lean --version
-
-      # When proofs/ lakefile.lean is present:
-      # - name: Build & Verify Lean Proofs
-      #   run: cd proofs && lake build
+      - name: Lean 4 Environment Info & Optional Proof Build
+        run: |
+          lean --version
+          if [ -f proofs/lakefile.lean ] || [ -f proofs/lakefile.toml ]; then
+            cd proofs && lake build
+          else
+            echo "::notice::No proofs/ Lake project present yet; skipping proof build."
+          fi

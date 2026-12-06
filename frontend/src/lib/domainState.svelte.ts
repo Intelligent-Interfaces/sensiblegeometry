@@ -66,6 +66,24 @@ export const DOMAINS: Record<DomainType, { label: string; models: ModelSystem[] 
   }
 };
 
+export interface DomainMetricUnits {
+  errorUnit: string;
+  driftUnit: string;
+}
+
+export function getDomainMetricUnits(domain: DomainType): DomainMetricUnits {
+  switch (domain) {
+    case 'WIND_TURBINES':
+      return { errorUnit: 'RPM', driftUnit: 'RPM·s' };
+    case 'ROBOTICS':
+      return { errorUnit: 'rad', driftUnit: 'rad·s' };
+    case 'DRONES':
+      return { errorUnit: 'm', driftUnit: 'm·s' };
+    default:
+      return { errorUnit: 'u', driftUnit: 'u·s' };
+  }
+}
+
 class DomainState {
   activeDomain = $state<DomainType>('ROBOTICS');
   liveMetrics = $state<ControllerMetrics | null>(null);
@@ -91,7 +109,10 @@ class DomainState {
   }
 
   setActiveDomain(domain: DomainType) {
-    this.activeDomain = domain;
+    if (this.activeDomain !== domain) {
+      this.activeDomain = domain;
+      this.liveMetrics = null; // Invalidate stale metrics from prior domain
+    }
   }
 
   setActiveModel(modelId: string) {

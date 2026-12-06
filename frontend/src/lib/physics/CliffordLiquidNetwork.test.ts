@@ -69,4 +69,28 @@ describe('CliffordLiquidNetwork Stability & Memory Leak Prevention', () => {
 
     expect(finalLoss).toBeLessThan(initialLoss);
   });
+
+  it('applies input-dependent liquid_tau in the CliffordLTCNode Euler decay update', () => {
+    const node = new CliffordLTCNode(1);
+    node.tau = 2.0;
+    node.state = new JSMultivector(1.0, 0.5, -0.25, 0.1, 0, 0, 0, 0);
+    const input = JSMultivector.vector(3.0, -2.0, 1.0);
+    const dt = 0.05;
+
+    // Recompute expected coupling & shifted sigmoid independently
+    const coupling = node.bias
+      .add(node.weights[0].geometric_product(input))
+      .add(node.state.geometric_product(JSMultivector.scalar(0.5)));
+    const fVal = coupling.sigmoid();
+    const fNorm = Math.abs(fVal.s) + Math.abs(fVal.x) + Math.abs(fVal.y) + Math.abs(fVal.z);
+    const liquidTau = 1.0 / (1.0 / node.tau + fNorm);
+
+    const expectedLiquid = node.state.add(node.state.scale(-1.0 / liquidTau).add(fVal).scale(dt));
+    const expectedFixed = node.state.add(node.state.scale(-1.0 / node.tau).add(fVal).scale(dt));
+
+    const actual = node.forward([input], dt);
+    expect(actual.s).toBeCloseTo(expectedLiquid.s, 10);
+    expect(actual.x).toBeCloseTo(expectedLiquid.x, 10);
+    expect(Math.abs(actual.s - expectedFixed.s)).toBeGreaterThan(1e-4);
+  });
 });

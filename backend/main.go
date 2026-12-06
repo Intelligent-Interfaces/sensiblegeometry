@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/url"
+	"os"
+	"strings"
 
 	"github.com/gorilla/websocket"
 	"google.golang.org/grpc"
@@ -14,9 +17,31 @@ import (
 	pb "sensiblegeometry-backend/proto"
 )
 
+// isAllowedWebSocketOrigin restricts WebSocket upgrades to local development
+// origins or same-host requests by default. Set ALLOW_ALL_WS_ORIGINS=true only
+// in trusted local development environments.
+func isAllowedWebSocketOrigin(r *http.Request, allowAllDev bool) bool {
+	if allowAllDev {
+		return true
+	}
+	origin := r.Header.Get("Origin")
+	if origin == "" {
+		return true
+	}
+	u, err := url.Parse(origin)
+	if err != nil {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	if host == "localhost" || host == "127.0.0.1" {
+		return true
+	}
+	return r.Host != "" && strings.EqualFold(u.Host, r.Host)
+}
+
 var upgrader = websocket.Upgrader{
 	CheckOrigin: func(r *http.Request) bool {
-		return true // Allow all origins for dev
+		return isAllowedWebSocketOrigin(r, os.Getenv("ALLOW_ALL_WS_ORIGINS") == "true")
 	},
 }
 
@@ -100,7 +125,8 @@ func main() {
 		_, _ = w.Write([]byte("OK"))
 	})
 
-	// Add WebSocket endpoint (outside auth middleware since standard WebSockets can't send Headers easily)
+	// Development-only WebSocket endpoint (unauthenticated; origin-restricted to localhost/same-host by default).
+	// Do not expose /ws publicly without adding token/session authentication and TLS.
 	http.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
 		handleWebSocket(w, r, c)
 	})
