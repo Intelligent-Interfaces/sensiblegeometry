@@ -79,13 +79,21 @@ class TestGNCBenchV3Protocol(unittest.TestCase):
         self.assertIsNone(ev["tpr_90pct"]["test_far_pct"])
         self.assertIsNone(ev["tpr_90pct"]["test_tpr_pct"])
 
-    def test_known_perfect_separation_roc_auc(self):
-        # Class 1 errors all < 1.0, Class 2 errors all > 10.0 -> AUC == 1.0
+    def test_known_exact_roc_auc_including_ties(self):
+        # Perfect separation: class 1 all < 1.0, class 2 all > 10.0 -> exact AUC == 1.0
         errors = np.array([0.1, 0.2, 0.3, 10.5, 11.0, 12.0])
         labels = np.array([1, 1, 1, 2, 2, 2])
-        roc = compute_roc_curve(errors, labels, n_thresholds=200)
+        roc = compute_roc_curve(errors, labels)
         self.assertTrue(roc["defined"])
-        self.assertAlmostEqual(roc["auc"], 1.0, places=4)
+        self.assertAlmostEqual(roc["auc"], 1.0, places=12)
+
+        # Partial overlap with tie: neg=[1, 2, 3], pos=[2, 4]
+        # Pairs (pos > neg) + 0.5*(pos == neg): (2>1)+(2==2)*0.5 + (4>1)+(4>2)+(4>3) = 4.5 / 6 = 0.75
+        errors_tie = np.array([1.0, 2.0, 3.0, 2.0, 4.0])
+        labels_tie = np.array([1, 1, 1, 2, 2])
+        roc_tie = compute_roc_curve(errors_tie, labels_tie)
+        self.assertTrue(roc_tie["defined"])
+        self.assertAlmostEqual(roc_tie["auc"], 0.75, places=12)
 
     def test_output_collision_protection(self):
         # Historical v2 directory and file must be rejected unconditionally
@@ -110,7 +118,7 @@ class TestGNCBenchV3Protocol(unittest.TestCase):
 
         r1 = run_single_seed(42, device=torch.device("cpu"), train_epochs=1, train_duration_sec=0.5, val_duration_sec=0.5, test_duration_sec=0.5)
         r2 = run_single_seed(42, device=torch.device("cpu"), train_epochs=1, train_duration_sec=0.5, val_duration_sec=0.5, test_duration_sec=0.5)
-        for m in ["PID", "MLP", "NeuralODE", "CliffordLTC"]:
+        for m in ["Zero", "PID", "MLP", "NeuralODE", "CliffordLTC"]:
             self.assertAlmostEqual(r1["models"][m]["test_mse"], r2["models"][m]["test_mse"], places=6)
 
 

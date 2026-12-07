@@ -172,6 +172,13 @@ def assert_disjoint_splits(seed_list: List[int]) -> None:
 
 # ── Models ───────────────────────────────────────────────────────────────────
 
+class ZeroPredictor:
+    """Trivial zero-output baseline (0 parameters; exposes target-dependent error separation)."""
+
+    def forward(self, shape_t: int) -> np.ndarray:
+        return np.zeros((shape_t, 3), dtype=np.float64)
+
+
 class NaivePIDController:
     """Classical PD baseline (2 tuned scalar gains; 0 learned parameters)."""
 
@@ -377,7 +384,10 @@ def evaluate_model_on_sequence(
     labels = data["labels"]
     errors = np.zeros(T, dtype=np.float64)
 
-    if model_name == "PID":
+    if model_name == "Zero":
+        pred = model.forward(T)
+        errors = np.mean((pred - target_np) ** 2, axis=1).astype(np.float64)
+    elif model_name == "PID":
         model.reset()
         for t in range(T):
             pos_err = mv_np[t, 1:4].astype(np.float64)
@@ -409,11 +419,12 @@ def evaluate_model_on_sequence(
     return {"errors": errors, "labels": labels}
 
 
-def compute_roc_curve(errors: np.ndarray, labels: np.ndarray, n_thresholds: int = 100) -> Dict[str, Any]:
+def compute_roc_curve(errors: np.ndarray, labels: np.ndarray) -> Dict[str, Any]:
     """
-    Compute ROC curve separating class 2 (positive: sustained step) from
-    class 1 (negative: transient pulse). Returns defined=False and auc=None
-    when either class is absent (never returns a synthetic 0.5 or 0.0).
+    Compute exact ROC curve and exact Mann-Whitney U AUC separating class 2
+    (positive: sustained step) from class 1 (negative: transient pulse) using
+    all unique score thresholds in descending order. Returns defined=False and
+    auc=None when either class is absent.
     """
     neg_mask = labels == 1
     pos_mask = labels == 2
@@ -429,26 +440,29 @@ def compute_roc_curve(errors: np.ndarray, labels: np.ndarray, n_thresholds: int 
             "auc": None,
         }
 
-    neg_errors = errors[neg_mask]
-    pos_errors = errors[pos_mask]
-    max_err = float(np.max(errors))
-    thresholds = np.linspace(0.0, max_err * 1.1 + 1e-12, n_thresholds)
+    neg_scores = np.asarray(errors[neg_mask], dtype=np.float64)
+    pos_scores = np.asarray(errors[pos_mask], dtype=np.float64)
 
-    far_list = [float(np.sum(neg_errors > th) / neg_count * 100.0) for th in thresholds]
-    tpr_list = [float(np.sum(pos_errors > th) / pos_count * 100.0) for th in thresholds]
+    # Exact Mann-Whitney U AUC using average ranks for ties
+    combined = np.concatenate([pos_scores, neg_scores])
+    ranks = stats.rankdata(combined, method="average")
+    pos_rank_sum = float(np.sum(ranks[:pos_count]))
+    auc = (pos_rank_sum - pos_count * (pos_count + 1) / 2.0) / (pos_count * neg_count)
 
-    far_arr = np.asarray(far_list, dtype=np.float64) / 100.0
-    tpr_arr = np.asarray(tpr_list, dtype=np.float64) / 100.0
-    order = np.argsort(far_arr)
-    _trapz = getattr(np, "trapezoid", getattr(np, "trapz", None))
-    auc = float(abs(_trapz(tpr_arr[order], far_arr[order])))
+    # Exact ROC curve points at descending unique thresholds (strictly monotone FPR & TPR)
+    uniq = np.unique(combined)[::-1]
+    far_list = [0.0]
+    tpr_list = [0.0]
+    for th in uniq:
+        far_list.append(float(np.sum(neg_scores >= th) / neg_count * 100.0))
+        tpr_list.append(float(np.sum(pos_scores >= th) / pos_count * 100.0))
 
     return {
         "defined": True,
         "reason": None,
         "far": far_list,
         "tpr": tpr_list,
-        "auc": auc,
+        "auc": float(auc),
     }
 
 
@@ -536,6 +550,7 @@ def run_single_seed(
     data_val, mv_val, tgt_val = generate_synthetic_dataset(seeds["val"], duration_sec=val_duration_sec)
     data_test, mv_test, tgt_test = generate_synthetic_dataset(seeds["test"], duration_sec=test_duration_sec)
 
+    zero_pred = ZeroPredictor()
     pid = NaivePIDController(Kp=4.0, Kd=0.8)
 
     torch.manual_seed(40000 + base_seed)
@@ -554,6 +569,7 @@ def run_single_seed(
     train_clifford(clifford, mv_train, tgt_train, device=device, epochs=train_epochs)
 
     models = {
+        "Zero": zero_pred,
         "PID": pid,
         "MLP": mlp,
         "NeuralODE": node,
@@ -619,12 +635,30 @@ def run_benchmark(
     if platform.system() != "Darwin":
         max_rss_bytes *= 1024  # Linux ru_maxrss is in KiB; macOS is in bytes
 
-    model_names = ["PID", "MLP", "NeuralODE", "CliffordLTC"]
-    param_counts = {
+    model_names = ["Zero", "PID", "MLP", "NeuralODE", "CliffordLTC"]
+    n_train_steps = int(round(train_duration_sec * 200.0))
+    chunks_per_epoch = int(math.ceil(n_train_steps / 100.0))
+    registered_params = {
+        "Zero": 0,
         "PID": 2,
         "MLP": int(sum(p.numel() for p in StandardMLPController().parameters())),
         "NeuralODE": int(sum(p.numel() for p in NeuralODEController().parameters())),
         "CliffordLTC": int(sum(p.numel() for p in PyTorchCliffordLiquidNetwork(NUM_NODES, 1).parameters())),
+    }
+    # CliffordLTC evaluation/loss reads node 0 only (16 active params of 112 registered across 7 nodes)
+    active_params = {
+        "Zero": 0,
+        "PID": 2,
+        "MLP": registered_params["MLP"],
+        "NeuralODE": registered_params["NeuralODE"],
+        "CliffordLTC": int(sum(p.numel() for p in PyTorchCliffordLiquidNetwork(1, 1).parameters())),
+    }
+    optimizer_steps = {
+        "Zero": 0,
+        "PID": 0,
+        "MLP": int(train_epochs),
+        "NeuralODE": int(train_epochs * chunks_per_epoch),
+        "CliffordLTC": int(train_epochs * chunks_per_epoch),
     }
 
     aggregated: Dict[str, Any] = {}
@@ -653,7 +687,9 @@ def run_benchmark(
             paired_t, paired_p = None, None
 
         aggregated[m] = {
-            "params": param_counts[m],
+            "registered_params": registered_params[m],
+            "active_params": active_params[m],
+            "optimizer_steps": optimizer_steps[m],
             "test_mse_mean": float(np.mean(test_mses)),
             "test_mse_std": float(np.std(test_mses, ddof=1)) if len(seeds) > 1 else None,
             "test_mse_bootstrap_ci_95": bootstrap_ci(test_mses, seed=42),
