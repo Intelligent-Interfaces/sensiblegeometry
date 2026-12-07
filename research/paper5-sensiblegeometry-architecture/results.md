@@ -26,6 +26,27 @@ Captured on **December 6, 2026** from branch `research/sensiblegeometry-architec
 
 These baseline checks do **not** establish matched numerical agreement across runtimes, browser end-to-end UI wiring, physical validity, or formal verification.
 
+## P1 Matched cross-runtime conformance
+
+Executed on **December 6, 2026** via `/Library/Frameworks/Python.framework/Versions/3.11/bin/python3 research/python/cross_runtime_conformance.py` against [`../results/paper5-architecture-validation/p1_cross_runtime_fixture.json`](../results/paper5-architecture-validation/p1_cross_runtime_fixture.json); complete raw outputs and per-component residuals are retained in [`../results/paper5-architecture-validation/p1_cross_runtime_results.json`](../results/paper5-architecture-validation/p1_cross_runtime_results.json).
+
+- **Scope & precision:** CPU execution explicitly pinned (`torch_device = cpu`, `jax_platform = cpu`). Independent first-principles $\operatorname{Cl}(3,0)$ Cayley-table reference (`float64`) vs. Rust/WASM (`f64`, SHA-256 `ade217c6...`, algebra only), TypeScript (`float64`), PyTorch (`CPU float32`), and generated Flax/JAX (`CPU float32`, all grades, `geometric_sigmoid`, no norm/dropout, raw recurrent state).
+- **Predeclared tolerance:** elementwise `|a - b| <= 1e-6 + 1e-5 * |b|` against the independent `float64` reference.
+- **Algebra (64 ordered basis-blade products, sign-sensitive `e31`, and 4 mixed-grade cases):** **PASS (all 4 runtimes)**
+  - Max absolute residuals: Rust/WASM `0.0`, TypeScript `2.22e-16`, PyTorch `2.86e-7`, generated JAX `7.63e-7`.
+- **Matched single-node Clifford LTC (2 input channels; zero-`dt`, zero-state, liquid-vs-fixed `tau` separation `0.3432`, and 5-step mixed-grade rollout):** **PASS (all 3 LTC runtimes)**
+  - Max absolute residuals: TypeScript `5.55e-17`, PyTorch `5.62e-8`, generated Flax/JAX `6.73e-8`.
+- **Harness negative control (mutation test):** Perturbing `weights[0][1] += 1e-2` produced `max_abs_residual = 9.70e-4` and was cleanly detected (`detected_discrepancy = true`).
+
+This is a finite numerical check over the matched single-node subset on CPU, not proof of full cross-language equivalence or physical validity.
+
+## P1 Architecture traceability and turbine walkthrough
+
+Full traceability table (representation, state/configuration, browser workflow, evidence origin, runtime boundaries) and revision-specific Chrome `158.0.0.0` (`1440×900`, fresh WASM `ade217c6...`) turbine walkthrough are recorded in [`../results/paper5-architecture-validation/p1_architecture_trace.md`](../results/paper5-architecture-validation/p1_architecture_trace.md).
+
+- **Verified active browser bindings:** `Dynamic Aerodynamic Feathering` preset switches domain to `Wind Turbines` (`VAWT`); `Naive PID` strategy pill dispatches `gnc:strategy-change` to `Canvas.svelte`; adding `Clifford Layer (8 nodes)` immediately updates `GNCCodeInspector` JAX output (`4-layer`, `w2` shape `(4, 8, 8)`, `HAS_DROPOUT = True`, `compute_loss`); Wind Turbines displays live `RPM` / `RPM·s` / `ms` tiles with `(LIVE SIM)` labels and visible `(Not Computed from Live Simulation)` / `(Unverified in UI)` static markers; switching to `Umbrellas` clears all live tiles to `N/A` (`UNAVAILABLE`).
+- **Verified disconnected / isolated boundaries (source-traced):** `gnc:model-update` and `gnc:bind` have zero listeners under `frontend/src/` (builder layer edits update the diagram and exported JAX/JSON code, not the active 3D scene controller), and `GNCTrainingPanel.svelte` runs an isolated local `CliffordLiquidNetwork(4, 2)` loop with no weight push into `Canvas.svelte`.
+
 ## Exploratory diagnostics
 
 - A one-seed, one-epoch `run_single_seed(42, train_epochs=1)` diagnostic in `research/python/benchmark_suite.py` ran on Apple MPS in approximately 96.6 seconds. It returned results in memory; no benchmark result artifact was written. It is not representative evidence for full-run duration or model comparisons.
