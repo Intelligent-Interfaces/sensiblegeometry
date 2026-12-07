@@ -252,7 +252,12 @@ def evaluate_rotation_case(
     return {
         "axis": [float(v) for v in axis],
         "angle_rad": float(angle_rad),
+        "tau_base": float(node.tau_base),
         "dt": float(dt),
+        "weights": node.weights.detach().cpu().numpy().tolist(),
+        "bias": node.bias.detach().cpu().numpy().tolist(),
+        "inputs": inputs[0].detach().cpu().numpy().tolist(),
+        "state": state[0].detach().cpu().numpy().tolist(),
         "expected_rotated_output": [float(x) for x in y_rot_out_np],
         "fixed_parameter_equivariance": {
             "actual_output": [float(x) for x in y_fixed_np],
