@@ -178,9 +178,12 @@ sensiblegeometry/
 │   └── src/lib/physics/       # Clifford liquid network, aero audio, fluid field, VHDL export
 ├── engine/                    # Rust + WebAssembly Cl(3,0) core (cargo test + wasm-pack)
 ├── backend/                   # Development Go gateway (WebSocket/REST/gRPC) + Python worker
-├── research/                  # Research manuscripts, PyTorch LTC scripts, and offline results
+├── research/                  # Current and previous papers, PyTorch scripts, and offline results
 └── tools/                     # Headless CAD-to-glTF conversion utilities
 ```
+
+See the [research guide](research/README.md) for the current architecture paper,
+validation plan, and preserved earlier manuscripts.
 
 ---
 

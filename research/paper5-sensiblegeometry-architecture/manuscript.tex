@@ -1,0 +1,152 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\emergencystretch=1.5em
+\pagestyle{empty}
+
+\title{SensibleGeometry: Architecture and Verification Boundaries for Multi-Runtime Geometric Learning}
+\author{\IEEEauthorblockN{Erick Oduniyi}
+\IEEEauthorblockA{Intelligent Interfaces Group\\
+erick000@media.mit.edu}}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+\begin{abstract}
+\input{abstract.tex}
+\end{abstract}
+\begin{IEEEkeywords}
+systems architecture, geometric algebra, numerical conformance, recurrent networks, software verification, provenance
+\end{IEEEkeywords}
+
+\section{Introduction}
+Scientific and engineering workspaces increasingly place interactive models, learned dynamics, generated programs, and visual evidence in the same interface. A shared model name does not ensure that its implementations use the same basis ordering, state semantics, numerical precision, or parameters. Nor does a visible configuration establish that an active simulation consumes it. These distinctions matter when a prototype is used to investigate physical-system models, even before a connection to a physical asset is contemplated.
+
+We examine these concerns using SensibleGeometry~\cite{sensible}, a research prototype with a browser workspace, a Rust/WebAssembly algebra engine, TypeScript and PyTorch geometric recurrent models, and generated Flax/JAX code. Its scenes use simulated inputs; the system is not presented as a validated physical digital twin or a safety-certified controller. The engineering question is: \emph{how can the representation, execution boundaries, and evidence of a geometric learning prototype be described and checked across heterogeneous runtimes?}
+
+The contribution is an architecture description organized around four reusable concerns: representation, recurrent state, numerical conformance, and evidence provenance. We trace one model through the implementations, use a simulated turbine as an illustrative workflow, and report the scope of selected existing verification checks. We also specify experiments needed to compare implementations rather than treating separately passing tests as proof of parity. These concerns are candidate design principles motivated by one prototype, not empirically established universal requirements.
+
+ISO/IEC/IEEE 42010:2022 specifies requirements for architecture descriptions and distinguishes an architecture from its description~\cite{iso42010}. We use it as context for making concerns and boundaries explicit; this paper does not claim conformance to the standard. W3C PROV-DM provides a model for describing provenance~\cite{prov}; using it for result lineage is a future option, not an implemented feature of this case.
+
+\section{Representation and Dynamics}
+\subsection{Multivectors Across Implementations}
+The Clifford algebra $\operatorname{Cl}(3,0)$ combines scalar, vector, bivector, and trivector components~\cite{dorst}:
+\begin{equation}
+ M=s+x e_1+y e_2+z e_3+xy e_{12}+yz e_{23}+zx e_{31}+t e_{123}.
+ \label{eq:mv}
+\end{equation}
+The ordered components are $(s,x,y,z,xy,yz,zx,t)$, with $zx$ corresponding to $e_{31}$ rather than $e_{13}$. Rust stores these values in an \texttt{[f64; 8]} array; TypeScript uses named fields; PyTorch and generated JAX use tensors with a trailing dimension of eight. Matching layouts is necessary for comparison, but says nothing by itself about whether particular components exchange data or agree numerically.
+
+\subsection{A Discrete Clifford LTC Node}
+Liquid time-constant networks motivate input-dependent state dynamics~\cite{hasani}. The prototype uses an Euler-style update rather than claiming to reproduce every formulation of an LTC. For inputs $I_i$, multivector weights $w_i$, bias $b$, state $x_k$, and positive base time constant $\tau$, the TypeScript and PyTorch node implementations form
+\begin{align}
+ c_k &= b + \sum_i w_i I_i + 0.5x_k, \\
+ f_k &= \sigma(c_k)-0.5, \\
+ \tau_{\mathrm{liq}} &= \left(\tau^{-1}+\sum_{j=0}^{3}|f_{k,j}|\right)^{-1}, \\
+ x_{k+1} &= x_k+\Delta t\left(-x_k/\tau_{\mathrm{liq}}+f_k\right).
+ \label{eq:update}
+\end{align}
+The product $w_i I_i$ is the geometric product; the sigmoid is applied componentwise. The norm in the time constant uses only scalar and vector components, not all eight components. TypeScript stores mutable node state, whereas PyTorch receives and returns state explicitly. A generated JAX recurrent layer also accepts and returns hidden state, with configurable grade masks, activation, normalization, and dropout. Equivalent-looking equations do not establish equality across these implementations: configuration, initialization, input width, dtype, and state handling must be matched.
+
+\section{System Architecture}
+Fig.~\ref{fig:architecture} distinguishes code-generation and local execution from a continuously connected pipeline. In the browser, the model builder describes layers for the code inspector; the training panel runs a separate local example. The turbine scene and its controller are simulation components, and the benchmark view combines live simulation metrics with labeled illustrative static content. The offline PyTorch code runs independently. The Go gateway is a development service, not evidence that the pictured browser workflow streams through the offline model.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=5mm and 7mm,
+  box/.style={draw,rounded corners,align=center,font=\footnotesize,minimum height=8mm,text width=27mm},
+  arr/.style={-{Latex[length=2mm]},thick}
+]
+ \node[box] (builder) {Browser\\model builder};
+ \node[box,right=of builder] (export) {Code inspector\\JAX generator};
+ \node[box,below=of builder] (scene) {Simulated\\turbine scene};
+ \node[box,right=of scene] (view) {Live metrics /\\static illustrations};
+ \node[box,below=of scene] (train) {Local training\\example};
+ \node[box,right=of train] (torch) {Offline\\PyTorch model};
+ \draw[arr] (builder) -- node[above,font=\scriptsize] {layers} (export);
+ \draw[arr] (scene) -- node[above,font=\scriptsize] {metrics} (view);
+ \node[font=\scriptsize,align=center,below=3mm of train] {Separate execution; no implied weight transfer};
+\end{tikzpicture}
+\caption{Selected architectural boundaries. Arrows denote described data paths; placement alone does not imply a connection. Rust/WASM algebra and the development gateway are omitted from this simplified workflow view.}
+\label{fig:architecture}
+\end{figure}
+
+The representation layer is realized in Rust and TypeScript as well as the Python-based implementations, but Rust algebra tests are not LTC tests. A prospective integration should identify which component owns a model configuration, when and how state or weights cross a boundary, and what happens if a consumer cannot use them. A diagram should not imply a transfer merely because two components share a representation.
+
+\subsection{Tracing a Model Across Environments}
+Consider a node receiving one eight-component input and a previous eight-component state. The browser node holds its own state and multiplies each available input by a corresponding multivector weight. Its parameter and state accessors make controlled setup possible, but an experiment must explicitly reset state before each trial. The offline PyTorch node instead takes batched inputs with shape \texttt{[batch, inputs, 8]} and state with shape \texttt{[batch, 8]}. Consequently, the same nominal trial requires a mapping from a browser object to a batch of size one, not an assumption that the two calling conventions are identical.
+
+The generated JAX network represents a recurrent layer with explicit hidden-state tensors and permits masks and downstream operations that may change the observed output. For a meaningful node-level comparison, the comparison must inspect the corresponding recurrent state, disable or account for those additional operations, and map weights to the generated layout. A layer-level match also requires matching input and output widths. The presence of an exporter does not by itself establish that browser-trained weights were exported or that the generated program consumed them.
+
+This trace reveals an important distinction between \emph{representational compatibility} and \emph{operational integration}. A component can use the same basis without receiving data from another component; it can also implement a similar formula with different defaults. Conversely, an actual data path can exist without ensuring semantic agreement. Both the connection and the meaning of its payload need their own evidence.
+
+\subsection{Illustrative Turbine Workflow}
+The turbine preset selects a simulated domain and presents modeling controls. The scene exposes live simulation metrics, while benchmark plots and tables include static illustrations. Domain-specific unit handling and clearing of live metrics on a domain change are tested separately. The local training panel operates on fixed examples; the available evidence does not establish that its updated weights are applied to the turbine controller. Builder edits and code generation likewise should not be read as proof of controller reconfiguration. This walkthrough illustrates boundary questions, not a measured improvement in turbine performance or operator understanding.
+
+\section{Contracts and Verification}
+Table~\ref{tab:contracts} translates the case into concerns that can be reused when evaluating other heterogeneous tools. The proposed checks are not a claim that the prototype currently enforces every contract.
+
+\begin{table}[t]
+\caption{Architectural concerns and verification obligations}
+\label{tab:contracts}
+\centering
+\begin{tabular}{p{0.20\columnwidth}p{0.69\columnwidth}}
+\toprule
+Concern & Explicit contract and check \\
+\midrule
+Representation & Record component order, basis signs, product orientation, shape, dtype, and units; exercise basis and mixed-grade products. \\
+State & Specify initialization, time step, input width, reset and returned state; test zero and nonzero states over multiple steps. \\
+Conformance & Compare identical inputs, parameters, state and configuration on the shared subset; publish componentwise errors and tolerances. \\
+Evidence & Distinguish simulated, illustrative and offline values; retain revision, data, configuration, units and artifact identity. \\
+Boundary & Identify active data and control paths separately from proposed or isolated paths; test integration where claimed. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Existing Checks}
+At baseline revision \texttt{57a29cd}, targeted verification ran on December 6, 2026. Rust's two unit tests check selected basis identities. Twelve frontend tests across three files exercise TypeScript algebra and LTC behavior, selected generated JAX runtime cases, and metric invalidation and units. The generated-code cases include zero-step recurrent state, exact-fit no-update behavior, dropout random-number requirements, and target-shape guards. The PyTorch self-test checks its algebra against a componentwise reference and tests the liquid update; Go gateway tests also passed. The commands and limitations are recorded with the paper~\cite{evidence}.
+
+These checks provide bounded evidence for individual implementations. They do not measure numerical equality between TypeScript, PyTorch, and generated JAX, nor do they establish end-to-end browser behavior, physical fidelity, or formal correctness.
+
+\subsection{From Concerns to Evidence}
+The proposed contracts address different questions and should not be collapsed into a single pass indicator. A representation test can establish that selected basis products have expected signs while leaving state initialization unchecked. A state test can exercise a zero step while leaving nonzero-step behavior unexamined. Numerical agreement on matched inputs can expose a discrepancy but cannot, without an independent reference, identify which implementation is correct. Finally, a correctly computed value can still be misleading if its source, units, or association with the current domain are unclear.
+
+The prototype has partial evidence at these boundaries. The Rust identity tests and componentwise PyTorch reference address selected algebraic behavior; the TypeScript and PyTorch update checks exercise particular node configurations. The domain-state tests cover invalidation and unit lookup, not a complete provenance chain from a model run to every visual element. Generated-code runtime tests cover specific state and training behaviors, not every combination of layers. Making these distinctions explicit allows further evidence to be added without presenting each component test as a system-level guarantee.
+
+For a reproducible architecture assessment, the implementation revision, dependency versions and test commands should accompany the description. If a browser build is used, its generated WebAssembly artifact should also be tied to the source used to build it. A result artifact should identify its generating configuration and data, while a visual display should distinguish a live simulated value from an illustrative plot or a historical offline result. These are recommended evidence practices; a full provenance schema or automated lineage check has not been demonstrated here.
+
+\subsection{Proposed Numerical Comparison}
+A stronger comparison would supply matched weights, bias, input, initial state, time step, and dtype to each implementation on a shared configuration. Test cases should include all grades, multiple inputs, zero-step and nonzero-state calls, and repeated steps. Generated JAX grade masks, activation and regularization must be configured so that the compared operation is genuinely the same. Report absolute and relative component errors, tolerances, device, versions, fixtures, and failures. Rust's product can be checked separately against the same algebraic fixtures. This experiment is proposed, not yet reported.
+
+The study should first verify the input mapping and product independently using simple basis cases, followed by mixed-grade inputs that can expose sign or ordering errors. It should then compare one-step updates with a nonzero state, since a zero state can mask differences in the decay term, and compare trajectories with identical repeated inputs and initial states. For multiple input channels, each runtime must consume the same number of inputs rather than silently comparing different effective models. Relative error needs a defined treatment near zero; an absolute tolerance is also needed. The report should identify discrepancies instead of selecting only passing cases.
+
+For generated JAX, masks, activation, normalization, dropout and hidden-state layout are part of the experimental configuration. If one implementation cannot express a selected behavior, that comparison should be marked unsupported rather than treated as a numerical failure or forced through an unrelated approximation. Tests across different floating-point precisions and devices require justified tolerances. Even perfect agreement on the chosen finite fixtures would establish only bounded agreement for the matched subset, not equivalence for all configurations.
+
+Rotors provide a means to rotate multivectors, but a geometric representation alone does not guarantee equivariance of a learned layer~\cite{ruhe}. A future finite rotation sweep should specify transformations of inputs, state, and parameters and report residuals; it cannot prove the property for the continuous rotation group.
+
+\section{Evaluation Boundaries and Next Steps}
+The historical GNC-Bench v2 artifact predates the current liquid update and benchmark script, so its values are not attributed to this implementation. The current generator produces synthetic sequences and injected event classes; it does not load ERA5 data, and temporal-gradient features should not be described as measured spatial vorticity. A defensible rerun requires preserved outputs, controlled initialization and data seeds, an explicit synthetic task, and threshold selection separated from final evaluation. It would still not validate a physical turbine.
+
+For that rerun, training, threshold selection and final evaluation should use separately defined sequences. Comparisons should use paired seeds and report per-seed outcomes and uncertainty rather than only an aggregate. Since the target and event windows are constructed by the generator, success would be evidence about that synthetic task. It would not by itself establish real-world failure detection, reduced alarm fatigue, or superiority under physical disturbances. A timed pilot can inform the cost of a full run, but short-run timing is not assumed to scale linearly.
+
+Bearing prognostics, wind-drivetrain data, and environmental early-warning tasks require separate datasets, targets, baselines, splits, and domain validation. They are possible future studies, not completed evaluations. In particular, seasonal transients should not be labeled bifurcations without appropriate evidence. No human-participant study or physical deployment is reported.
+
+\section{Conclusion}
+SensibleGeometry offers a concrete case for examining geometric models across interactive, compiled, and machine-learning environments. Its main lesson is architectural: a common representation is useful, but numerical and operational meaning depends on explicit state, boundary, and evidence contracts. Existing tests provide a starting point; matched cross-runtime measurements and independently designed application studies remain necessary to support stronger claims.
+
+\begin{thebibliography}{9}
+\bibitem{sensible} E.~Oduniyi, ``SensibleGeometry,'' software repository, baseline commit \texttt{57a29cd}, 2026. [Online]. Available: \url{https://github.com/Intelligent-Interfaces/sensiblegeometry}
+\bibitem{iso42010} ISO/IEC/IEEE 42010:2022, \emph{Software, systems and enterprise---Architecture description}, 2022. [Online]. Available: \url{https://www.iso.org/standard/74393.html}
+\bibitem{prov} L.~Moreau and P.~Missier, Eds., \emph{PROV-DM: The PROV Data Model}, W3C Recommendation, 2013. [Online]. Available: \url{https://www.w3.org/TR/prov-dm/}
+\bibitem{dorst} L.~Dorst, D.~Fontijne, and S.~Mann, \emph{Geometric Algebra for Computer Science}. Morgan Kaufmann, 2007.
+\bibitem{hasani} R.~Hasani, M.~Lechner, A.~Amini, D.~Rus, and R.~Grosu, ``Liquid time-constant networks,'' in \emph{Proc. AAAI Conf. Artif. Intell.}, vol.~35, no.~9, pp.~7657--7666, 2021.
+\bibitem{ruhe} D.~Ruhe, J.~Brandstetter, and P.~Forr\'{e}, ``Clifford group equivariant neural networks,'' in \emph{Proc. Adv. Neural Inf. Process. Syst.}, 2023.
+\bibitem{evidence} ``Evidence and preliminary observations,'' working research record accompanying Paper 5, SensibleGeometry repository, 2026. Not yet published.
+\end{thebibliography}
+\end{document}
