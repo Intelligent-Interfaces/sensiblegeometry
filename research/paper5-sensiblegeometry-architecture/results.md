@@ -1,6 +1,6 @@
 # Evidence and preliminary observations
 
-This record distinguishes checks already run from proposed experiments. P0 reproducible baseline and P1 matched cross-runtime conformance + architecture trace are complete; P2 rotation characterization and synthetic GNC-Bench v3 rehabilitation remain open.
+This record distinguishes checks already run from proposed experiments. P0 reproducible baseline, P1 matched cross-runtime conformance + architecture trace, and P2 finite SO(3) rotation characterization are complete; synthetic GNC-Bench v3 rehabilitation remains open.
 
 ## P0 Reproducible baseline
 
@@ -47,10 +47,20 @@ Full traceability table (representation, state/configuration, browser workflow, 
 - **Verified active browser bindings:** `Dynamic Aerodynamic Feathering` preset switches domain to `Wind Turbines` (`VAWT`); `Naive PID` strategy pill dispatches `gnc:strategy-change` to `Canvas.svelte`; adding `Clifford Layer (8 nodes)` immediately updates `GNCCodeInspector` JAX output (`4-layer`, `w2` shape `(4, 8, 8)`, `HAS_DROPOUT = True`, `compute_loss`); Wind Turbines displays live `RPM` / `RPM·s` / `ms` tiles with `(LIVE SIM)` labels and visible `(Not Computed from Live Simulation)` / `(Unverified in UI)` static markers; switching to `Umbrellas` clears all live tiles to `N/A` (`UNAVAILABLE`).
 - **Verified disconnected / isolated boundaries (source-traced):** `gnc:model-update` and `gnc:bind` have zero listeners under `frontend/src/` (builder layer edits update the diagram and exported JAX/JSON code, not the active 3D scene controller), and `GNCTrainingPanel.svelte` runs an isolated local `CliffordLiquidNetwork(4, 2)` loop with no weight push into `Canvas.svelte`.
 
+## P2 Finite SO(3) rotation characterization
+
+Executed on **December 6, 2026** from clean commit `6df6ab8` via `/Library/Frameworks/Python.framework/Versions/3.11/bin/python3 research/python/rotation_characterization.py --output research/results/paper5-architecture-validation/p2_rotation_results_6df6ab8.json` (CPU `float32`, `PyTorchCliffordLTCNode`). Full conventions, rotation controls, deterministic cases, and all 32 seeded random trials (`seed = 20261206`) are retained in [`../results/paper5-architecture-validation/p2_rotation_results_6df6ab8.json`](../results/paper5-architecture-validation/p2_rotation_results_6df6ab8.json).
+
+- **Rotation implementation controls (10/10 PASSED, `max_abs_error <= 2.38e-7`):** identity rotation (`0.0`), rotor norm $R\tilde{R} = 1$, six $+90^\circ$ coordinate-axis checks across vectors/bivectors/scalar/trivector, inverse round-trip, and Rodrigues $3\times 3$ matrix cross-check (`2.59e-8`).
+- **Exact reproduction of preliminary counterexample:** default-initialized 1-input node, zero state, input $e_1$, $+90^\circ$ about $e_3$, `dt = 0.1` yielded fixed-parameter `max_abs_error = 0.00049999956` (and transformed-parameter `5.71e-11` on this axis-aligned permutation). Zero-degree identity control on mixed-grade nonzero state yielded `0.0`.
+- **Seeded 32-trial random SO(3) sample (`seed = 20261206`, uniform axes on $S^2$, $\theta \sim \mathrm{Uniform}(0, 2\pi)$, 2-channel mixed-grade inputs, nonzero states, random parameters):**
+  - **Question A — Fixed-parameter equivariance** ($F(R I \tilde{R}, R x \tilde{R}; w, b)$ vs. $R F(I, x; w, b) \tilde{R}$): `max_abs_error` min `0.00742`, median `0.03758`, p95 `0.07377`, max `0.12257` (`0%` $\le 10^{-5}$).
+  - **Question B — Transformed-parameter covariance** ($F(R I \tilde{R}, R x \tilde{R}; R w \tilde{R}, R b \tilde{R})$ vs. $R F(I, x; w, b) \tilde{R}$): `max_abs_error` min `0.00136`, median `0.00752`, p95 `0.02085`, max `0.02293` (`0%` $\le 10^{-5}$).
+- **Interpretation boundary:** This finite characterization establishes that the current `PyTorchCliffordLTCNode` is **not** $SO(3)$-equivariant in general (under either fixed or transformed parameters), reinforcing why Paper 5 must not claim $E(3)$ or $SO(3)$ equivariance for the implemented node. Overwrite protection verified (exit code `2`).
+
 ## Exploratory diagnostics
 
 - A one-seed, one-epoch `run_single_seed(42, train_epochs=1)` diagnostic in `research/python/benchmark_suite.py` ran on Apple MPS in approximately 96.6 seconds. It returned results in memory; no benchmark result artifact was written. It is not representative evidence for full-run duration or model comparisons.
-- A focused PyTorch check at the baseline revision used one initialized node, zero state, input `e1`, a 90-degree rotation about `e3`, and `dt=0.1`. The maximum component difference between the rotated output and output for the rotated input was approximately `0.00049999956`. This is a fixed-parameter counterexample for that case, not a characterization of all configurations. The exploratory harness and raw output were not retained, so reproduce and record a controlled sweep before citing it as an experimental result.
 
 ## Historical artifact
 

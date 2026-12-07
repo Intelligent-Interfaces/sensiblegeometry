@@ -1,6 +1,6 @@
 # Paper 5: SensibleGeometry architecture
 
-**Status:** working draft, not submission-ready. P0 baseline and P1 matched cross-runtime conformance + architecture trace are recorded in [`results.md`](results.md); P2 rotation characterization and synthetic benchmark rehabilitation remain open. Target venue: IEEE SysCon 2027 Special Session on Engineering Decision Advantage in Complex Systems (4–8 pages; verify final deadline in EDAS before submission).
+**Status:** working draft, not submission-ready. P0 baseline, P1 matched cross-runtime conformance + architecture trace, and P2 finite SO(3) rotation characterization are recorded in [`results.md`](results.md); synthetic benchmark rehabilitation remains open. Target venue: IEEE SysCon 2027 Special Session on Engineering Decision Advantage in Complex Systems (4–8 pages; verify final deadline in EDAS before submission).
 
 `manuscript.tex` and `abstract.tex` are the canonical sources. Build from this directory with `TEXINPUTS=../: pdflatex -interaction=nonstopmode -halt-on-error manuscript.tex` twice. The conference workspace links to this directory rather than maintaining a second copy.
 
