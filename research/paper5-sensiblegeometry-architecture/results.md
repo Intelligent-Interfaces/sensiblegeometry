@@ -12,7 +12,7 @@ Captured on **December 6, 2026** from branch `research/sensiblegeometry-architec
 - **Fresh Rust/WASM build (`engine/`):** `wasm-pack build --target web` completed in `0.51s` from commit `57a29cd6f58d378f355552fbd86151cc36146c75`:
   - `engine/pkg/engine_bg.wasm` SHA-256: `ade217c6fc773df636375facfa69a6e15c1c1739b8e72e98e063768666b9fdf0`
   - `engine/pkg/engine.js` SHA-256: `b33b11af58ef8865df84162784c8564012f15926758cc4e61ea3576eb37d2ae9`
-- **Submission target:** IEEE SysCon 2027 (`https://edas.info/N35729`), Special Session track (confirm the chosen special session track ID—e.g., `track=141442` or `track=141445`—along with current page limit, keyword limit, and deadline in live EDAS instructions).
+- **Submission target:** IEEE SysCon 2027 (`https://edas.info/N35729`), Special Session: Engineering Decision Advantage in Complex Systems (4–8 pages, max 6 keywords; live EDAS instructions control the final deadline).
 
 ### Uncached baseline verification commands
 

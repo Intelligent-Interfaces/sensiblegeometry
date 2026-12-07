@@ -112,7 +112,7 @@
   "submission_target": {
     "venue": "IEEE SysCon 2027",
     "edas_url": "https://edas.info/N35729",
-    "track": "Special Session (confirm chosen special session track ID, e.g., track=141442 or track=141445, in live EDAS instructions)",
+    "track": "Special Session: Engineering Decision Advantage in Complex Systems",
     "page_limit": "4-8 pages (IEEEtran conference)",
     "keyword_limit": 6,
     "last_observed_deadline": "2026-12-08 (verify against live EDAS instructions before submission)"
