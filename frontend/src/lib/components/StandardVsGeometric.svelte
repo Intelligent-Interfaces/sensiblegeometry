@@ -62,14 +62,14 @@
     <div class="card-comparison">
       <div class="comp-card standard">
         <span class="card-tag">Standard MLP</span>
-        <div class="c-row"><span>Params:</span> <strong>1,543</strong></div>
-        <div class="c-row"><span>Equivariance:</span> <strong>36x Augmentation (Static)</strong></div>
+        <div class="c-row"><span>Params</span> <strong>1,443</strong></div>
+        <div class="c-row"><span>Representation</span> <strong>Flat 8D vector</strong></div>
       </div>
       <div class="vs-badge">VS</div>
       <div class="comp-card geometric active-card">
-        <span class="card-tag">Clifford LTC (Proposed)</span>
-        <div class="c-row"><span>Params:</span> <strong class="highlight">112</strong></div>
-        <div class="c-row"><span>Equivariance:</span> <strong class="highlight">Cl(3,0) Target (Unverified in UI)</strong></div>
+        <span class="card-tag">Clifford LTC (Prototype)</span>
+        <div class="c-row"><span>Params</span> <strong class="highlight">112 (16/node)</strong></div>
+        <div class="c-row"><span>Representation</span> <strong class="highlight">Cl(3,0) (Non-equivariant)</strong></div>
       </div>
     </div>
   {/if}
@@ -219,8 +219,8 @@
   }
 
   .bm-header { text-align: center; }
-  .bm-title { font-size: 1.1rem; font-weight: 700; color: #f0f6fc; display: block; margin-bottom: 4px; }
-  .bm-subtitle { font-size: 0.75rem; color: #8b949e; }
+  .bm-title { font-size: 1.1rem; font-weight: 700; color: var(--text-main, #f0f6fc); display: block; margin-bottom: 4px; }
+  .bm-subtitle { font-size: 0.75rem; color: var(--text-muted, #8b949e); }
 
   .bm-tabs {
     display: flex;
@@ -280,12 +280,13 @@
     box-shadow: 0 0 15px rgba(0, 243, 255, 0.2);
   }
 
-  .card-tag { font-size: 0.75rem; font-weight: 700; color: #f0f6fc; }
-  .c-row { font-size: 0.7rem; color: #8b949e; display: flex; justify-content: space-between; }
-  .vs-badge { font-weight: 800; font-size: 0.8rem; color: #8b949e; }
+  .card-tag { font-size: 0.75rem; font-weight: 700; color: var(--text-main, #f0f6fc); }
+  .c-row { font-size: 0.7rem; color: var(--text-muted, #8b949e); display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .c-row strong { color: var(--text-main, #f0f6fc); text-align: right; }
+  .vs-badge { font-weight: 800; font-size: 0.8rem; color: var(--text-muted, #8b949e); }
 
   .roc-panel { display: flex; flex-direction: column; gap: 8px; align-items: center; }
-  .panel-heading { font-size: 0.8rem; font-weight: 700; color: #f0f6fc; }
+  .panel-heading { font-size: 0.8rem; font-weight: 700; color: var(--text-main, #f0f6fc); }
   .roc-svg-container { width: 100%; height: 180px; background: rgba(0,0,0,0.3); border-radius: 12px; padding: 8px; }
   .roc-chart { width: 100%; height: 100%; }
 
