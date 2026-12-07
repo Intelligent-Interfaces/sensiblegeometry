@@ -66,22 +66,25 @@ Rehabilitated at clean commit `3ff6477` (`research/python/dataset_loaders.py`, `
   - Historical `research/results/gnc_bench_results.json` (v2) is protected unconditionally; new runs write to dedicated run directories under `research/results/paper5-architecture-validation/gnc_bench_v3/` and refuse accidental overwrite unless `--overwrite` is passed.
   - Fixed uniform timestamp spacing (`t[k] = k * dt`, `dt = 0.005 s`) and qualified synthetic AR(1) low-pass noise, temporal-gradient proxy features, and injected transient-pulse (class 1) / sustained-step (class 2) windows (not ERA5/Dryden or physical turbine validation).
   - Enforced three strictly disjoint splits per seed (`train`, `val`, `test`) with explicit PyTorch/NumPy seeding, validation-only frozen thresholds applied to untouched test sequences, `None` (no fake zeros) for undefined classes, and paired differences (`ttest_rel` + seeded bootstrap CI).
-- **Timed pilot (`2 seeds × 5 epochs`, CPU, from clean commit `3ff6477`):** retained in [`../results/paper5-architecture-validation/gnc_bench_v3/pilot_3ff6477_2seeds_5ep/results.json`](../results/paper5-architecture-validation/gnc_bench_v3/pilot_3ff6477_2seeds_5ep/results.json).
+- **Timed pilot (`2 seeds × 5 epochs`, CPU, from clean commit `3ff6477` — AUCs from pre-`bf5e3b8` coarse-grid ROC calculation, retained for timing reference):** retained in [`../results/paper5-architecture-validation/gnc_bench_v3/pilot_3ff6477_2seeds_5ep/results.json`](../results/paper5-architecture-validation/gnc_bench_v3/pilot_3ff6477_2seeds_5ep/results.json).
   - **Runtime & memory:** `31.762 s` total (`15.902 s` seed 42, `15.859 s` seed 43; `~3.18 s` per epoch per seed across all 4 models), peak RSS `389.34 MB` on CPU (`working_tree_clean: true`).
-  - **Pilot summary (synthetic task, 5 epochs only — not a full publication run):** PID (2 gains) test MSE `5.311 ± 0.012` / AUC `0.865` / frozen-val FAR@90%TPR `97.3%`; MLP (1,443 params) test MSE `1.914 ± 0.058` / AUC `0.808` / FAR `36.0%`; NeuralODE (1,443 params) test MSE `1.710 ± 0.139` / AUC `0.594` / FAR `100.0%`; CliffordLTC (112 params) test MSE `1.984 ± 0.018` / AUC `1.000` / FAR `0.0%`.
-
-- **5-seed × 20-epoch synthetic run (`seeds = [42, 43, 44, 45, 46]`, CPU, from commit `67fb8d0`):** retained in [`../results/paper5-architecture-validation/gnc_bench_v3/run_67fb8d0_5seeds_20ep/results.json`](../results/paper5-architecture-validation/gnc_bench_v3/run_67fb8d0_5seeds_20ep/results.json) (`280.787 s` total wall time, `370.73 MB` peak RSS; note `working_tree_clean: false` solely due to an unrelated untracked markdown note in `research/paper5-sensiblegeometry-architecture/`, with zero changes to executable code; `script_sha256` and `dataset_loader_sha256` match `67fb8d0`).
-  - **Tracking MSE (mean ± std, 95% bootstrap CI) & paired difference vs. `CliffordLTC`:**
-    - `NeuralODE` (1,443 params): `1.077 ± 0.138` (`[0.963, 1.164]`), paired diff `-0.850` ($p = 2.01 \times 10^{-4}$)
-    - `MLP` (1,443 params): `1.571 ± 0.065` (`[1.525, 1.625]`), paired diff `-0.356` ($p = 1.91 \times 10^{-4}$)
-    - `CliffordLTC` (112 params): `1.926 ± 0.033` (`[1.903, 1.953]`) (reference)
-    - `PID` (2 gains): `5.347 ± 0.063` (`[5.309, 5.403]`), paired diff `+3.420` ($p = 4.33 \times 10^{-9}$)
-  - **Synthetic event-window discrimination (class 2 sustained step vs. class 1 transient pulse; validation-frozen 90% TPR threshold applied to untouched test sequences):**
-    - `CliffordLTC`: ROC AUC `1.000 ± 0.000`, test FAR `0.0%` (at test TPR `100.0%`)
-    - `MLP`: ROC AUC `0.944 ± 0.022`, test FAR `31.1%` (at test TPR `99.5%`)
-    - `PID`: ROC AUC `0.873 ± 0.012`, test FAR `93.7%` (at test TPR `100.0%`)
-    - `NeuralODE`: ROC AUC `0.655 ± 0.180`, test FAR `100.0%` (at test TPR `99.9%`)
-  - **Scope boundary:** Synthetic AR(1) target/event-window discrimination only; shows a clear trade-off (lower tracking MSE for the 1,443-param MLP/NeuralODE baselines vs. stronger synthetic event-window separation for the 112-param CliffordLTC), not physical turbine control or atmospheric validation.
+  - **Pilot summary (5 epochs; AUCs computed under the superseded coarse-grid ROC function prior to `bf5e3b8`):** PID (2 gains) test MSE `5.311 ± 0.012` / coarse AUC `0.865` / frozen-val class-1 FAR@90%TPR `97.3%`; MLP (1,443 params) test MSE `1.914 ± 0.058` / coarse AUC `0.808` / FAR `36.0%`; NeuralODE (1,443 params) test MSE `1.710 ± 0.139` / coarse AUC `0.594` / FAR `100.0%`; CliffordLTC (16 active / 112 registered) test MSE `1.984 ± 0.018` / coarse AUC `1.000` / FAR `0.0%`.
+- **Superseded 5-seed × 20-epoch run (`67fb8d0`):** [`../results/paper5-architecture-validation/gnc_bench_v3/run_67fb8d0_5seeds_20ep/results.json`](../results/paper5-architecture-validation/gnc_bench_v3/run_67fb8d0_5seeds_20ep/results.json) is retained in the tree as **superseded** (predates exact Mann-Whitney U ROC AUC, `Zero` baseline, `active_params`, and `optimizer_steps`).
+- **Current 5-seed × 20-epoch synthetic run (`seeds = [42, 43, 44, 45, 46]`, CPU, from commit `bf5e3b8` with exact Mann-Whitney U ROC AUC, `Zero` baseline, `active_params`, and `optimizer_steps`):** retained in [`../results/paper5-architecture-validation/gnc_bench_v3/run_bf5e3b8_5seeds_20ep/results.json`](../results/paper5-architecture-validation/gnc_bench_v3/run_bf5e3b8_5seeds_20ep/results.json) (`266.13 s` total wall time, `384.23 MB` peak RSS).
+  - **Corroborating provenance:** `script_sha256` and `dataset_loader_sha256` match commit `bf5e3b8`; imported `research/python/clifford_ltc.py` SHA-256 was `d9c78e0e0eb33859de2da941efe3715df94b17524a41d1102e1a94da86fed4b2` (unchanged since `57a29cd`). `working_tree_clean: false` in the artifact resulted solely from unstaged Paper 5 manuscript edits (`abstract.tex`, `manuscript.tex`, `manuscript.pdf`) and untracked `provenance-integration.md`; `benchmark_suite.py` now records `git.dirty_files` and `clifford_ltc_sha256` automatically on future runs.
+  - **Tracking MSE (mean ± std, 95% bootstrap CI), active/registered params, optimizer steps, and paired difference vs. `CliffordLTC`:**
+    - `NeuralODE` (1,443 active, 100 steps): `1.077 ± 0.138` (`[0.963, 1.164]`), paired diff `-0.850` ($p = 2.01 \times 10^{-4}$)
+    - `MLP` (1,443 active, 20 steps): `1.571 ± 0.065` (`[1.525, 1.625]`), paired diff `-0.356` ($p = 1.91 \times 10^{-4}$)
+    - `CliffordLTC` (16 active on node 0 of 7; 112 registered, 100 steps): `1.926 ± 0.033` (`[1.903, 1.953]`) (reference)
+    - `Zero` (0 params, 0 steps): `2.087 ± 0.031` (`[2.065, 2.111]`), paired diff `+0.161` ($p = 2.45 \times 10^{-8}$)
+    - `PID` (2 gains, 0 steps): `5.347 ± 0.063` (`[5.309, 5.403]`), paired diff `+3.420` ($p = 4.33 \times 10^{-9}$)
+  - **Target-dependent offline error separation (exact Mann-Whitney U ROC AUC and validation-frozen 90% TPR threshold applied to untouched test sequences; FAR is computed over class~1 transient-pulse samples only, excluding class~0 nominal samples):**
+    - `Zero`: exact AUC `1.000 ± 0.000`, test FAR `0.0%` (at test TPR `100.0%`)
+    - `CliffordLTC`: exact AUC `1.000 ± 0.000`, test FAR `0.0%` (at test TPR `100.0%`)
+    - `MLP`: exact AUC `0.945 ± 0.022`, test FAR `31.1%` (at test TPR `99.5%`)
+    - `PID`: exact AUC `0.856 ± 0.026`, test FAR `93.7%` (at test TPR `100.0%`)
+    - `NeuralODE`: exact AUC `0.655 ± 0.180`, test FAR `100.0%` (at test TPR `99.9%`)
+  - **Scope & diagnostic caveat:** Because the score is MSE against a synthetic target containing the injected step offset, the trivial `Zero` predictor also achieves exact AUC `1.000` and `0.0%` FAR. Event-window separation is therefore a **target-dependent offline property**, not evidence of a model-specific CliffordLTC detection advantage. In addition, `MLP` receives 20 optimizer updates vs.\ 100 for `NeuralODE`/`CliffordLTC`, and only node 0 (16 of 112 registered parameters) contributes to `CliffordLTC`'s evaluated output.
 
 ## Exploratory diagnostics
 
@@ -89,4 +92,4 @@ Rehabilitated at clean commit `3ff6477` (`research/python/dataset_loaders.py`, `
 
 ## Historical artifact
 
-[`../results/gnc_bench_results.json`](../results/gnc_bench_results.json) is the older v2 synthetic run, not a result of the current v3 script or updated dynamics. The current benchmark and cloud launcher both target that filename; do not run them against it without first changing their output handling. All new Paper 5 artifacts are written under [`../results/paper5-architecture-validation/`](../results/paper5-architecture-validation/) to prevent collision.
+[`../results/gnc_bench_results.json`](../results/gnc_bench_results.json) is the older v2 synthetic run, not a result of the current v3 script or updated dynamics. Both `benchmark_suite.py` and `gcp_launch_gnc_bench.sh` now write exclusively to dedicated run subdirectories under [`../results/paper5-architecture-validation/`](../results/paper5-architecture-validation/) and refuse to overwrite the historical v2 artifact.

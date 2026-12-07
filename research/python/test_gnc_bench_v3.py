@@ -28,6 +28,7 @@ from research.python.benchmark_suite import (
     evaluate_frozen_thresholds,
     fit_validation_thresholds,
     generate_synthetic_dataset,
+    parse_porcelain_lines,
     resolve_output_path,
     run_single_seed,
     split_seeds,
@@ -109,6 +110,13 @@ class TestGNCBenchV3Protocol(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 resolve_output_path(run_dir, overwrite=False)
             self.assertEqual(resolve_output_path(run_dir, overwrite=True), out_file)
+
+    def test_porcelain_parsing_preserves_staged_and_unstaged_prefixes(self):
+        raw = " M unstaged.py\nM  staged.py\nMM both.py\n?? untracked.md\n"
+        parsed = parse_porcelain_lines(raw)
+        self.assertEqual(parsed, [" M unstaged.py", "M  staged.py", "MM both.py", "?? untracked.md"])
+        self.assertTrue(parsed[0].startswith(" M "))
+        self.assertTrue(parsed[1].startswith("M  "))
 
     def test_reproducible_seeded_generation_and_short_run(self):
         _, mv1, tgt1 = generate_synthetic_dataset(seed=10042, duration_sec=0.5)

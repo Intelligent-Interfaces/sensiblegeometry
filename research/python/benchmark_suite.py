@@ -75,6 +75,11 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def parse_porcelain_lines(raw_stdout: str) -> List[str]:
+    """Preserve exact two-character git status --porcelain prefixes (including leading spaces)."""
+    return [line.rstrip("\r\n") for line in raw_stdout.splitlines() if line.rstrip("\r\n")]
+
+
 def git_info() -> Dict[str, Any]:
     candidates: List[str] = []
     which_git = shutil.which("git")
@@ -91,15 +96,29 @@ def git_info() -> Dict[str, Any]:
                 text=True,
                 stderr=subprocess.DEVNULL,
             ).strip()
-            dirty = subprocess.check_output(
+            dirty_raw = subprocess.check_output(
                 [git_bin, "-C", str(REPO_ROOT), "status", "--porcelain"],
                 text=True,
                 stderr=subprocess.DEVNULL,
-            ).strip()
-            return {"commit": commit, "working_tree_clean": dirty == ""}
+            )
+            dirty_lines = parse_porcelain_lines(dirty_raw)
+            return {
+                "commit": commit,
+                "working_tree_clean": len(dirty_lines) == 0,
+                "dirty_files": dirty_lines,
+            }
         except (OSError, subprocess.CalledProcessError):
             continue
-    return {"commit": "unknown", "working_tree_clean": None}
+    return {"commit": "unknown", "working_tree_clean": None, "dirty_files": None}
+
+
+def capture_code_provenance() -> Dict[str, Any]:
+    return {
+        "git": git_info(),
+        "script_sha256": sha256_file(Path(__file__).resolve()),
+        "dataset_loader_sha256": sha256_file(PYTHON_DIR / "dataset_loaders.py"),
+        "clifford_ltc_sha256": sha256_file(PYTHON_DIR / "clifford_ltc.py"),
+    }
 
 
 def resolve_device(requested: str = "cpu") -> torch.device:
@@ -615,6 +634,9 @@ def run_benchmark(
     out_file = resolve_output_path(output_dir, overwrite=overwrite)
     device = resolve_device(device_name)
 
+    # Capture code provenance BEFORE execution so hashes/HEAD describe executed code
+    pre_provenance = capture_code_provenance()
+
     t_start = time.perf_counter()
     per_seed_results: List[Dict[str, Any]] = []
     for s in seeds:
@@ -703,12 +725,23 @@ def run_benchmark(
             "paired_ttest_p": paired_p,
         }
 
+    post_provenance = capture_code_provenance()
+    provenance_unchanged = (
+        pre_provenance["git"]["commit"] == post_provenance["git"]["commit"]
+        and pre_provenance["script_sha256"] == post_provenance["script_sha256"]
+        and pre_provenance["dataset_loader_sha256"] == post_provenance["dataset_loader_sha256"]
+        and pre_provenance["clifford_ltc_sha256"] == post_provenance["clifford_ltc_sha256"]
+    )
+
     report = {
         "suite_name": "GNC-Bench Synthetic Sequence Benchmark v3 (Rehabilitated Protocol)",
         "captured_at": datetime.now(timezone.utc).isoformat(),
-        "git": git_info(),
-        "script_sha256": sha256_file(Path(__file__).resolve()),
-        "dataset_loader_sha256": sha256_file(PYTHON_DIR / "dataset_loaders.py"),
+        "git": pre_provenance["git"],
+        "script_sha256": pre_provenance["script_sha256"],
+        "dataset_loader_sha256": pre_provenance["dataset_loader_sha256"],
+        "clifford_ltc_sha256": pre_provenance["clifford_ltc_sha256"],
+        "provenance_unchanged_during_run": provenance_unchanged,
+        "post_run_provenance": None if provenance_unchanged else post_provenance,
         "environment": {
             "platform": platform.platform(),
             "python_executable": sys.executable,
