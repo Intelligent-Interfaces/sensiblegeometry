@@ -28,7 +28,7 @@ These baseline checks do **not** establish matched numerical agreement across ru
 
 ## P1 Matched cross-runtime conformance
 
-Executed on **December 6, 2026** via `/Library/Frameworks/Python.framework/Versions/3.11/bin/python3 research/python/cross_runtime_conformance.py` against [`../results/paper5-architecture-validation/p1_cross_runtime_fixture.json`](../results/paper5-architecture-validation/p1_cross_runtime_fixture.json); complete raw outputs and per-component residuals are retained in [`../results/paper5-architecture-validation/p1_cross_runtime_results.json`](../results/paper5-architecture-validation/p1_cross_runtime_results.json).
+Executed on **December 6, 2026** from clean commit `cda08432e09b94806e5cdca89b7ab408f2245cec` (containing both the harness and fixture) via `/Library/Frameworks/Python.framework/Versions/3.11/bin/python3 research/python/cross_runtime_conformance.py --output research/results/paper5-architecture-validation/p1_cross_runtime_results_cda0843.json` against [`../results/paper5-architecture-validation/p1_cross_runtime_fixture.json`](../results/paper5-architecture-validation/p1_cross_runtime_fixture.json) (SHA-256 `9726b79e...`); complete raw outputs (including all 64 basis-product outputs and multidimensional per-step residuals) are retained in [`../results/paper5-architecture-validation/p1_cross_runtime_results_cda0843.json`](../results/paper5-architecture-validation/p1_cross_runtime_results_cda0843.json). The harness refuses to overwrite existing result files unless `--overwrite` is explicitly passed (verified exit code `2`).
 
 - **Scope & precision:** CPU execution explicitly pinned (`torch_device = cpu`, `jax_platform = cpu`). Independent first-principles $\operatorname{Cl}(3,0)$ Cayley-table reference (`float64`) vs. Rust/WASM (`f64`, SHA-256 `ade217c6...`, algebra only), TypeScript (`float64`), PyTorch (`CPU float32`), and generated Flax/JAX (`CPU float32`, all grades, `geometric_sigmoid`, no norm/dropout, raw recurrent state).
 - **Predeclared tolerance:** elementwise `|a - b| <= 1e-6 + 1e-5 * |b|` against the independent `float64` reference.
@@ -36,7 +36,7 @@ Executed on **December 6, 2026** via `/Library/Frameworks/Python.framework/Versi
   - Max absolute residuals: Rust/WASM `0.0`, TypeScript `2.22e-16`, PyTorch `2.86e-7`, generated JAX `7.63e-7`.
 - **Matched single-node Clifford LTC (2 input channels; zero-`dt`, zero-state, liquid-vs-fixed `tau` separation `0.3432`, and 5-step mixed-grade rollout):** **PASS (all 3 LTC runtimes)**
   - Max absolute residuals: TypeScript `5.55e-17`, PyTorch `5.62e-8`, generated Flax/JAX `6.73e-8`.
-- **Harness negative control (mutation test):** Perturbing `weights[0][1] += 1e-2` produced `max_abs_residual = 9.70e-4` and was cleanly detected (`detected_discrepancy = true`).
+- **Full-adapter negative control (mutation test):** Perturbing `weights[0][1] += 1e-2` inside each runtime adapter was detected end-to-end across all three LTC adapters (`typescript_f64`: `9.70e-4`, `pytorch_cpu_f32`: `9.70e-4`, `generated_jax_cpu_f32`: `9.70e-4`).
 
 This is a finite numerical check over the matched single-node subset on CPU, not proof of full cross-language equivalence or physical validity.
 
