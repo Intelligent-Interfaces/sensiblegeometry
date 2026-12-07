@@ -1,6 +1,6 @@
 # Evidence and preliminary observations
 
-This record distinguishes checks already run from proposed experiments. P0 reproducible baseline, P1 matched cross-runtime conformance + architecture trace, and P2 finite SO(3) rotation characterization are complete; synthetic GNC-Bench v3 rehabilitation remains open.
+This record distinguishes checks already run from proposed experiments. P0 reproducible baseline, P1 matched cross-runtime conformance + architecture trace, P2 finite SO(3) rotation characterization, and P2 GNC-Bench v3 protocol rehabilitation + timed pilot are complete; full multi-seed GNC-Bench v3 execution remains optional pending review.
 
 ## P0 Reproducible baseline
 
@@ -57,6 +57,18 @@ Executed on **December 6, 2026** from clean commit `bfe441f` via `/Library/Frame
   - **Question A — Fixed-parameter equivariance** ($F(R I \tilde{R}, R x \tilde{R}; w, b)$ vs. $R F(I, x; w, b) \tilde{R}$): `max_abs_error` min `0.00742`, median `0.03758`, p95 `0.07377`, max `0.12257` (`0%` $\le 10^{-5}$).
   - **Question B — Transformed-parameter covariance** ($F(R I \tilde{R}, R x \tilde{R}; R w \tilde{R}, R b \tilde{R})$ vs. $R F(I, x; w, b) \tilde{R}$): `max_abs_error` min `0.00136`, median `0.00752`, p95 `0.02085`, max `0.02293` (`0%` $\le 10^{-5}$).
 - **Interpretation boundary:** This finite characterization establishes that the current `PyTorchCliffordLTCNode` is **not** $SO(3)$-equivariant in general (under either fixed or transformed parameters), reinforcing why Paper 5 must not claim $E(3)$ or $SO(3)$ equivariance for the implemented node. Overwrite protection verified (exit code `2`).
+
+## P2 Synthetic GNC-Bench v3 rehabilitation and timed pilot
+
+Rehabilitated at clean commit `3ff6477` (`research/python/dataset_loaders.py`, `research/python/benchmark_suite.py`, `research/python/gcp_launch_gnc_bench.sh`, and `research/python/test_gnc_bench_v3.py`):
+
+- **Protocol fixes & unit tests (`7/7 PASSED` via `python3 -m unittest -v research/python/test_gnc_bench_v3.py`):**
+  - Historical `research/results/gnc_bench_results.json` (v2) is protected unconditionally; new runs write to dedicated run directories under `research/results/paper5-architecture-validation/gnc_bench_v3/` and refuse accidental overwrite unless `--overwrite` is passed.
+  - Fixed uniform timestamp spacing (`t[k] = k * dt`, `dt = 0.005 s`) and qualified synthetic AR(1) low-pass noise, temporal-gradient proxy features, and injected transient-pulse (class 1) / sustained-step (class 2) windows (not ERA5/Dryden or physical turbine validation).
+  - Enforced three strictly disjoint splits per seed (`train`, `val`, `test`) with explicit PyTorch/NumPy seeding, validation-only frozen thresholds applied to untouched test sequences, `None` (no fake zeros) for undefined classes, and paired differences (`ttest_rel` + seeded bootstrap CI).
+- **Timed pilot (`2 seeds × 5 epochs`, CPU, from clean commit `3ff6477`):** retained in [`../results/paper5-architecture-validation/gnc_bench_v3/pilot_3ff6477_2seeds_5ep/results.json`](../results/paper5-architecture-validation/gnc_bench_v3/pilot_3ff6477_2seeds_5ep/results.json).
+  - **Runtime & memory:** `31.762 s` total (`15.902 s` seed 42, `15.859 s` seed 43; `~3.18 s` per epoch per seed across all 4 models), peak RSS `389.34 MB` on CPU (`working_tree_clean: true`).
+  - **Pilot summary (synthetic task, 5 epochs only — not a full publication run):** PID (2 gains) test MSE `5.311 ± 0.012` / AUC `0.865` / frozen-val FAR@90%TPR `97.3%`; MLP (1,443 params) test MSE `1.914 ± 0.058` / AUC `0.808` / FAR `36.0%`; NeuralODE (1,443 params) test MSE `1.710 ± 0.139` / AUC `0.594` / FAR `100.0%`; CliffordLTC (112 params) test MSE `1.984 ± 0.018` / AUC `1.000` / FAR `0.0%`.
 
 ## Exploratory diagnostics
 
