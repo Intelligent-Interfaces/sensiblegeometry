@@ -24,6 +24,7 @@ from research.python.dataset_loaders import SyntheticWindSequenceGenerator
 from research.python.benchmark_suite import (
     HISTORICAL_V2_PATH,
     assert_disjoint_splits,
+    compare_endpoint_provenance,
     compute_roc_curve,
     evaluate_frozen_thresholds,
     fit_validation_thresholds,
@@ -117,6 +118,27 @@ class TestGNCBenchV3Protocol(unittest.TestCase):
         self.assertEqual(parsed, [" M unstaged.py", "M  staged.py", "MM both.py", "?? untracked.md"])
         self.assertTrue(parsed[0].startswith(" M "))
         self.assertTrue(parsed[1].startswith("M  "))
+
+    def test_endpoint_provenance_comparison(self):
+        base = {
+            "git": {"commit": "abc123", "working_tree_clean": True, "dirty_files": []},
+            "script_sha256": "h1",
+            "dataset_loader_sha256": "h2",
+            "clifford_ltc_sha256": "h3",
+        }
+        self.assertTrue(compare_endpoint_provenance(base, dict(base)))
+
+        dirty_post = {
+            **base,
+            "git": {"commit": "abc123", "working_tree_clean": False, "dirty_files": [" M foo.py"]},
+        }
+        self.assertFalse(compare_endpoint_provenance(base, dirty_post))
+
+        no_git = {
+            **base,
+            "git": {"commit": "unknown", "working_tree_clean": None, "dirty_files": None},
+        }
+        self.assertIsNone(compare_endpoint_provenance(no_git, no_git))
 
     def test_reproducible_seeded_generation_and_short_run(self):
         _, mv1, tgt1 = generate_synthetic_dataset(seed=10042, duration_sec=0.5)

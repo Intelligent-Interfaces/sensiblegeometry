@@ -121,6 +121,29 @@ def capture_code_provenance() -> Dict[str, Any]:
     }
 
 
+def compare_endpoint_provenance(pre: Dict[str, Any], post: Dict[str, Any]) -> Optional[bool]:
+    """
+    Compare pre-run and post-run provenance snapshots (commit, porcelain status,
+    and hashed source files). Returns None if Git metadata is unavailable in
+    either snapshot so missing Git never reports a false match.
+    """
+    pre_git = pre.get("git", {})
+    post_git = post.get("git", {})
+    if (
+        pre_git.get("commit") in (None, "unknown")
+        or post_git.get("commit") in (None, "unknown")
+        or pre_git.get("dirty_files") is None
+        or post_git.get("dirty_files") is None
+    ):
+        return None
+    return bool(
+        pre_git == post_git
+        and pre.get("script_sha256") == post.get("script_sha256")
+        and pre.get("dataset_loader_sha256") == post.get("dataset_loader_sha256")
+        and pre.get("clifford_ltc_sha256") == post.get("clifford_ltc_sha256")
+    )
+
+
 def resolve_device(requested: str = "cpu") -> torch.device:
     req = requested.lower()
     if req == "cpu":
@@ -726,12 +749,7 @@ def run_benchmark(
         }
 
     post_provenance = capture_code_provenance()
-    provenance_unchanged = (
-        pre_provenance["git"]["commit"] == post_provenance["git"]["commit"]
-        and pre_provenance["script_sha256"] == post_provenance["script_sha256"]
-        and pre_provenance["dataset_loader_sha256"] == post_provenance["dataset_loader_sha256"]
-        and pre_provenance["clifford_ltc_sha256"] == post_provenance["clifford_ltc_sha256"]
-    )
+    endpoint_matched = compare_endpoint_provenance(pre_provenance, post_provenance)
 
     report = {
         "suite_name": "GNC-Bench Synthetic Sequence Benchmark v3 (Rehabilitated Protocol)",
@@ -740,8 +758,9 @@ def run_benchmark(
         "script_sha256": pre_provenance["script_sha256"],
         "dataset_loader_sha256": pre_provenance["dataset_loader_sha256"],
         "clifford_ltc_sha256": pre_provenance["clifford_ltc_sha256"],
-        "provenance_unchanged_during_run": provenance_unchanged,
-        "post_run_provenance": None if provenance_unchanged else post_provenance,
+        "pre_run_provenance": pre_provenance,
+        "post_run_provenance": post_provenance,
+        "endpoint_provenance_matched": endpoint_matched,
         "environment": {
             "platform": platform.platform(),
             "python_executable": sys.executable,
