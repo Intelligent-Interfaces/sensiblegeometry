@@ -1,6 +1,6 @@
 # Evidence and preliminary observations
 
-This record distinguishes checks already run from proposed experiments. P0 reproducible baseline, P1 matched cross-runtime conformance + architecture trace, P2 finite SO(3) rotation characterization, and P2 GNC-Bench v3 protocol rehabilitation + timed pilot are complete; full multi-seed GNC-Bench v3 execution remains optional pending review.
+This record distinguishes checks already run from proposed experiments. P0 reproducible baseline, P1 matched cross-runtime conformance + architecture trace, P2 finite SO(3) rotation characterization, and P2 GNC-Bench v3 protocol rehabilitation + 5-seed × 20-epoch synthetic run are complete.
 
 ## P0 Reproducible baseline
 
@@ -69,6 +69,19 @@ Rehabilitated at clean commit `3ff6477` (`research/python/dataset_loaders.py`, `
 - **Timed pilot (`2 seeds × 5 epochs`, CPU, from clean commit `3ff6477`):** retained in [`../results/paper5-architecture-validation/gnc_bench_v3/pilot_3ff6477_2seeds_5ep/results.json`](../results/paper5-architecture-validation/gnc_bench_v3/pilot_3ff6477_2seeds_5ep/results.json).
   - **Runtime & memory:** `31.762 s` total (`15.902 s` seed 42, `15.859 s` seed 43; `~3.18 s` per epoch per seed across all 4 models), peak RSS `389.34 MB` on CPU (`working_tree_clean: true`).
   - **Pilot summary (synthetic task, 5 epochs only — not a full publication run):** PID (2 gains) test MSE `5.311 ± 0.012` / AUC `0.865` / frozen-val FAR@90%TPR `97.3%`; MLP (1,443 params) test MSE `1.914 ± 0.058` / AUC `0.808` / FAR `36.0%`; NeuralODE (1,443 params) test MSE `1.710 ± 0.139` / AUC `0.594` / FAR `100.0%`; CliffordLTC (112 params) test MSE `1.984 ± 0.018` / AUC `1.000` / FAR `0.0%`.
+
+- **5-seed × 20-epoch synthetic run (`seeds = [42, 43, 44, 45, 46]`, CPU, from commit `67fb8d0`):** retained in [`../results/paper5-architecture-validation/gnc_bench_v3/run_67fb8d0_5seeds_20ep/results.json`](../results/paper5-architecture-validation/gnc_bench_v3/run_67fb8d0_5seeds_20ep/results.json) (`280.787 s` total wall time, `370.73 MB` peak RSS; note `working_tree_clean: false` solely due to an unrelated untracked markdown note in `research/paper5-sensiblegeometry-architecture/`, with zero changes to executable code; `script_sha256` and `dataset_loader_sha256` match `67fb8d0`).
+  - **Tracking MSE (mean ± std, 95% bootstrap CI) & paired difference vs. `CliffordLTC`:**
+    - `NeuralODE` (1,443 params): `1.077 ± 0.138` (`[0.963, 1.164]`), paired diff `-0.850` ($p = 2.01 \times 10^{-4}$)
+    - `MLP` (1,443 params): `1.571 ± 0.065` (`[1.525, 1.625]`), paired diff `-0.356` ($p = 1.91 \times 10^{-4}$)
+    - `CliffordLTC` (112 params): `1.926 ± 0.033` (`[1.903, 1.953]`) (reference)
+    - `PID` (2 gains): `5.347 ± 0.063` (`[5.309, 5.403]`), paired diff `+3.420` ($p = 4.33 \times 10^{-9}$)
+  - **Synthetic event-window discrimination (class 2 sustained step vs. class 1 transient pulse; validation-frozen 90% TPR threshold applied to untouched test sequences):**
+    - `CliffordLTC`: ROC AUC `1.000 ± 0.000`, test FAR `0.0%` (at test TPR `100.0%`)
+    - `MLP`: ROC AUC `0.944 ± 0.022`, test FAR `31.1%` (at test TPR `99.5%`)
+    - `PID`: ROC AUC `0.873 ± 0.012`, test FAR `93.7%` (at test TPR `100.0%`)
+    - `NeuralODE`: ROC AUC `0.655 ± 0.180`, test FAR `100.0%` (at test TPR `99.9%`)
+  - **Scope boundary:** Synthetic AR(1) target/event-window discrimination only; shows a clear trade-off (lower tracking MSE for the 1,443-param MLP/NeuralODE baselines vs. stronger synthetic event-window separation for the 112-param CliffordLTC), not physical turbine control or atmospheric validation.
 
 ## Exploratory diagnostics
 
