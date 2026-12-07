@@ -1,6 +1,6 @@
 # Paper 5: SensibleGeometry architecture
 
-**Status:** working draft, not submission-ready. The manuscript describes the architecture and bounded verification; new cross-runtime and benchmark experiments remain open. Check the Academic-track requirements, page limit, and deadline in EDAS before submission.
+**Status:** working draft, not submission-ready. P0 baseline and P1 matched cross-runtime conformance + architecture trace are recorded in [`results.md`](results.md); P2 rotation characterization and synthetic benchmark rehabilitation remain open. Confirm the chosen special session requirements, page limit, and deadline in EDAS before submission.
 
 `manuscript.tex` and `abstract.tex` are the canonical sources. Build from this directory with `TEXINPUTS=../: pdflatex -interaction=nonstopmode -halt-on-error manuscript.tex` twice. The conference workspace links to this directory rather than maintaining a second copy.
 

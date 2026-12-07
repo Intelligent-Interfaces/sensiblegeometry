@@ -301,6 +301,13 @@ def compare_arrays(actual: np.ndarray, ref: np.ndarray, atol: float, rtol: float
     }
 
 
+def _display_path(path: Path) -> str:
+    try:
+        return str(path.relative_to(REPO_ROOT))
+    except ValueError:
+        return str(path)
+
+
 def sha256_file(path: Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as f:
@@ -626,7 +633,7 @@ def main() -> int:
         "git": ginfo,
         "harness_path": "research/python/cross_runtime_conformance.py",
         "harness_sha256": sha256_file(Path(__file__).resolve()),
-        "fixture_path": str(fixture_path.relative_to(REPO_ROOT)),
+        "fixture_path": _display_path(fixture_path),
         "fixture_sha256": sha256_file(fixture_path),
         "wasm_provenance": {
             "wasm_path": str(WASM_PATH.relative_to(REPO_ROOT)),
@@ -672,7 +679,7 @@ def main() -> int:
     output_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
     print(json.dumps(report["summary"], indent=2))
-    print(f"Wrote {output_path.relative_to(REPO_ROOT)}")
+    print(f"Wrote {_display_path(output_path)}")
     return 0 if overall_pass else 1
 
 
