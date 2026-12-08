@@ -336,9 +336,43 @@ This study has explicit boundaries: (1)~matched cross-runtime conformance covers
 
 Future work includes extending the observable-sensor event-detection benchmark (longer training horizons, episode-level false-alarm rates per hour, and optional pretrained foundation forecasters), as well as independent domain studies on bearing prognostics and wind-drivetrain datasets.
 
+Fig.~\ref{fig:provenance-concept} combines a prospective provenance workflow and possible booklet view with an existing provBookR example~\cite{provbookr}. The example is not connected to SensibleGeometry; the concept does not represent an implemented integration or imply that uninstrumented operations are captured.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  card/.style={draw=black!50,rounded corners=2pt,fill=blue!4,align=center,minimum height=10mm,inner sep=2pt},
+  proposed/.style={-{Latex[length=1.6mm,width=1mm]},dashed,thick}
+]
+ \node[anchor=west,font=\sffamily\scriptsize\bfseries] at (0,3.8) {(a) Proposed provenance flow};
+ \node[card,text width=22mm] (run) at (1.2,3.05) {Simulation or\\research run};
+ \node[card,text width=22mm] (record) at (4.2,3.05) {Scoped capture\\and run record};
+ \node[card,text width=22mm] (book) at (7.2,3.05) {R service /\\provBookR};
+ \draw[proposed] (run.east) -- (record.west);
+ \draw[proposed] (record.east) -- (book.west);
+ \node[anchor=west,font=\sffamily\scriptsize\bfseries] at (0,2.25) {(b) Illustrative booklet view};
+ \draw[rounded corners=2pt,draw=black!50,fill=gray!4] (0,0) rectangle (8.4,1.9);
+ \fill[blue!12,rounded corners=2pt] (0.03,1.47) rectangle (8.37,1.87);
+ \node[anchor=west,font=\sffamily\scriptsize\bfseries] at (0.18,1.67) {Provenance booklet};
+ \node[anchor=east,font=\sffamily\scriptsize] at (8.22,1.67) {Illustrative only};
+ \draw[black!25] (4.2,0.12) -- (4.2,1.35);
+ \node[anchor=north west,align=left] at (0.18,1.32)
+   {\textbf{Run overview}\\Capture scope: specified\\Status: incomplete};
+ \node[anchor=north west,align=left] at (4.38,1.32)
+   {\textbf{Activity and artifacts}\\Inputs $\rightarrow$ activity $\rightarrow$ output\\Artifact: not checked};
+\end{tikzpicture}
+\par\vspace{2pt}
+{\sffamily\scriptsize\bfseries (c) Existing provBookR example}
+\par\vspace{2pt}
+\includegraphics[width=0.82\textwidth]{figures/provbook-example-chapter-4-nobg.png}
+\caption{Provenance experience: (a) proposed capture and publication boundaries; (b) an illustrative booklet layout with example incomplete and unchecked states; (c) a separate provBookR proposal-workflow example~\cite{provbookr}, not a SensibleGeometry run. The screenshot's verification wording has not been independently assessed here. Dashed arrows denote proposed connections, not implemented data flows.}
+\label{fig:provenance-concept}
+\end{figure*}
+
 In conclusion, SensibleGeometry demonstrates how a heterogeneous geometric learning prototype can be assessed transparently across compiled, browser, and machine-learning environments. A shared $\operatorname{Cl}(3,0)$ representation is useful, but trustworthy engineering interpretation depends on explicit state, boundary, numerical-conformance, and evidence contracts that make both verified behaviors and remaining limitations inspectable.
 
-\begin{thebibliography}{14}
+\begin{thebibliography}{15}
 \bibitem{dorst} L.~Dorst, D.~Fontijne, and S.~Mann, \emph{Geometric Algebra for Computer Science}. Morgan Kaufmann, 2007.
 \bibitem{ruhe} D.~Ruhe, J.~Brandstetter, and P.~Forr\'{e}, ``Clifford group equivariant neural networks,'' in \emph{Proc. Adv. Neural Inf. Process. Syst.}, 2023.
 \bibitem{hasani} R.~Hasani, M.~Lechner, A.~Amini, D.~Rus, and R.~Grosu, ``Liquid time-constant networks,'' in \emph{Proc. AAAI Conf. Artif. Intell.}, vol.~35, no.~9, pp.~7657--7666, 2021.
@@ -348,6 +382,7 @@ In conclusion, SensibleGeometry demonstrates how a heterogeneous geometric learn
 \bibitem{iranshahi2025} K.~Iranshahi, J.~Brun, T.~Arnold, T.~Sergi, and U.~C. M\"{u}ller, ``Digital twins: Recent advances and future directions in engineering fields,'' \emph{Intell. Syst. Appl.}, vol.~26, p.~200516, 2025.
 \bibitem{iso42010} ISO/IEC/IEEE 42010:2022, \emph{Software, systems and enterprise: Architecture description}, 2022. [Online]. Available: \url{https://www.iso.org/standard/74393.html}
 \bibitem{prov} L.~Moreau and P.~Missier, Eds., \emph{PROV-DM: The PROV Data Model}, W3C Recommendation, 2013. [Online]. Available: \url{https://www.w3.org/TR/prov-dm/}
+\bibitem{provbookr} End-to-End Provenance Project, ``provBookR,'' software repository. [Online]. Available: \url{https://github.com/End-to-end-provenance/provBookR}
 \bibitem{endsley1995} M.~R. Endsley, ``Toward a theory of situation awareness in dynamic systems,'' \emph{Human Factors}, vol.~37, no.~1, pp.~32--64, 1995.
 \bibitem{vicente1992} K.~J. Vicente and J.~Rasmussen, ``Ecological interface design: Theoretical foundations,'' \emph{IEEE Trans. Syst., Man, Cybern.}, vol.~22, no.~4, pp.~589--606, 1992.
 \bibitem{mujoco_docs} E.~Todorov, T.~Erez, and Y.~Tassa, ``MuJoCo: A physics engine for model-based control,'' in \emph{Proc. IEEE/RSJ Int. Conf. Intell. Robots Syst.}, pp.~5026--5033, 2012.
