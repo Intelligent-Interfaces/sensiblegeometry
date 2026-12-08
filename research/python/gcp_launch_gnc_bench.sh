@@ -40,15 +40,19 @@ if [ "$MODE" = "compute" ]; then
     echo "Copying benchmark scripts to GCP instance..."
     gcloud compute scp --recurse . "${INSTANCE_NAME}:~/python" --zone="${ZONE}"
 
-    echo "Executing GNC-Bench v3 on GCP Compute Instance..."
+    RUN_ID="${RUN_ID:-gcp_$(date -u +%Y%m%dT%H%M%SZ)}"
+    LOCAL_OUT_DIR="../results/paper5-architecture-validation/gnc_bench_v3/${RUN_ID}"
+    mkdir -p "${LOCAL_OUT_DIR}"
+
+    echo "Executing GNC-Bench v3 on GCP Compute Instance (run_id=${RUN_ID})..."
     gcloud compute ssh "${INSTANCE_NAME}" --zone="${ZONE}" --command="
         cd ~/python &&
         python3 -m pip install --upgrade pip scipy matplotlib torch &&
-        python3 benchmark_suite.py
+        python3 benchmark_suite.py --output-dir ~/results/${RUN_ID}
     "
 
-    echo "Retrieving results from GCP instance..."
-    gcloud compute scp "${INSTANCE_NAME}:~/python/../results/gnc_bench_results.json" ../results/gnc_bench_results.json --zone="${ZONE}"
+    echo "Retrieving results from GCP instance into ${LOCAL_OUT_DIR} (historical v2 JSON untouched)..."
+    gcloud compute scp --recurse "${INSTANCE_NAME}:~/results/${RUN_ID}/*" "${LOCAL_OUT_DIR}/" --zone="${ZONE}"
     
     echo "GCP Compute Engine benchmark execution complete!"
 

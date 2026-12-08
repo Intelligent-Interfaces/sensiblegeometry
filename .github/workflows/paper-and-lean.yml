@@ -21,29 +21,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Compile Platform Architecture Paper
+      - name: Compile Paper 5 Architecture Manuscript (manuscript-003)
         uses: xu-cheng/latex-action@v3
+        env:
+          TEXINPUTS: "../:"
         with:
-          root_file: sensible_geometry_platform.tex
-          working_directory: research
+          root_file: manuscript-003.tex
+          working_directory: research/paper5-sensiblegeometry-architecture
+          latexmk_use_lualatex: false
 
-      - name: Compile Basis Expansion Paper
-        uses: xu-cheng/latex-action@v3
-        with:
-          root_file: basis_expansion_duality.tex
-          working_directory: research
-
-      - name: Upload Platform Paper Artifact
+      - name: Upload Paper 5 Architecture Manuscript Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SensibleGeometry-Platform-Paper
-          path: research/sensible_geometry_platform.pdf
-
-      - name: Upload Duality Paper Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Basis-Expansion-Duality-Paper
-          path: research/basis_expansion_duality.pdf
+          name: SensibleGeometry-Paper5-Architecture
+          path: research/paper5-sensiblegeometry-architecture/manuscript-003.pdf
 
   lean:
     name: Lean 4 Environment Check (Proofs Pending)

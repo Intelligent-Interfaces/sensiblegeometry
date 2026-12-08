@@ -1,0 +1,163 @@
+{
+  "artifact": "gnc-bench-expansion-s2-matched-revision-comparison",
+  "captured_at": "2026-12-08T00:42:49.239195+00:00",
+  "pre_run_provenance": {
+    "git": {
+      "commit": "a65de41dc194bd31edc6446a5b70ab5e17cdcc3d",
+      "working_tree_clean": false,
+      "dirty_files": [
+        "?? research/python/revision_comparison.py",
+        "?? research/results/paper5-architecture-validation/gnc_bench_expansion/"
+      ]
+    },
+    "script_sha256": "cb3eb5b7b9cd20107bcf47bbecec850a76f15a8474d2caaf34b484b139d553fe",
+    "benchmark_suite_sha256": "e2b2f68406d79a54007bdead57ba21ec0af685757a304136dc57faeececf4aa4",
+    "dataset_loader_sha256": "338b2ab09a12811b01dfea5dd5b87d0640dbc00872a4d70a0e5d4e936f2215c4",
+    "clifford_ltc_sha256": "d9c78e0e0eb33859de2da941efe3715df94b17524a41d1102e1a94da86fed4b2",
+    "python_version": "3.11.1 (v3.11.1:a7a450f84a, Dec  6 2022, 15:24:06) [Clang 13.0.0 (clang-1300.0.29.30)]",
+    "dependencies": {
+      "torch": "2.7.0",
+      "numpy": "2.4.6",
+      "scipy": "1.17.1"
+    },
+    "hardware": {
+      "platform": "macOS-26.6.2-arm64-arm-64bit",
+      "machine": "arm64",
+      "processor": "arm",
+      "cpu_count": 8
+    }
+  },
+  "post_run_provenance": {
+    "git": {
+      "commit": "a65de41dc194bd31edc6446a5b70ab5e17cdcc3d",
+      "working_tree_clean": false,
+      "dirty_files": [
+        "?? research/python/revision_comparison.py",
+        "?? research/results/paper5-architecture-validation/gnc_bench_expansion/"
+      ]
+    },
+    "script_sha256": "cb3eb5b7b9cd20107bcf47bbecec850a76f15a8474d2caaf34b484b139d553fe",
+    "benchmark_suite_sha256": "e2b2f68406d79a54007bdead57ba21ec0af685757a304136dc57faeececf4aa4",
+    "dataset_loader_sha256": "338b2ab09a12811b01dfea5dd5b87d0640dbc00872a4d70a0e5d4e936f2215c4",
+    "clifford_ltc_sha256": "d9c78e0e0eb33859de2da941efe3715df94b17524a41d1102e1a94da86fed4b2",
+    "python_version": "3.11.1 (v3.11.1:a7a450f84a, Dec  6 2022, 15:24:06) [Clang 13.0.0 (clang-1300.0.29.30)]",
+    "dependencies": {
+      "torch": "2.7.0",
+      "numpy": "2.4.6",
+      "scipy": "1.17.1"
+    },
+    "hardware": {
+      "platform": "macOS-26.6.2-arm64-arm-64bit",
+      "machine": "arm64",
+      "processor": "arm",
+      "cpu_count": 8
+    }
+  },
+  "endpoint_provenance_matched": true,
+  "compared_revisions": {
+    "historical_pre_liquid_tau": {
+      "commit": "27f898f",
+      "clifford_ltc_sha256": "e2fb9485eb1a998e4a99dc30536d9eeafec3bfe996d6f942a227ee10078390a5"
+    },
+    "current_post_liquid_tau": {
+      "commit": "a65de41dc194bd31edc6446a5b70ab5e17cdcc3d",
+      "clifford_ltc_sha256": "d9c78e0e0eb33859de2da941efe3715df94b17524a41d1102e1a94da86fed4b2"
+    }
+  },
+  "protocol": {
+    "scope_note": "Synthetic open-loop diagnostic only; not evidence of physical or overall application improvement",
+    "metric": "open-loop target-prediction MSE on shared held-out test sequences (not closed-loop tracking)",
+    "architecture": "PyTorchCliffordLiquidNetwork(num_nodes=7, inputs_per_node=1), node-0 readout (16 active / 112 registered params)",
+    "seeds": [
+      42,
+      43,
+      44,
+      45,
+      46
+    ],
+    "epochs": 10,
+    "duration_sec_train_and_test": 2.5,
+    "validation_split_used": false,
+    "device": "cpu",
+    "dtype": "float32",
+    "total_wall_seconds": 238.056
+  },
+  "paired_smoke_test": {
+    "passed": true,
+    "forward_pre_vs_post_max_abs_diff": 0.11452889442443848,
+    "forward_deliberate_mutation_max_abs_diff": 0.001217484474182129,
+    "e2e_eval_pre_vs_post_abs_mse_diff": 0.00025060027837753296,
+    "e2e_eval_mutation_abs_mse_diff": 0.0022167816758158487
+  },
+  "summary": {
+    "num_seeds": 5,
+    "pre_liquid_tau_mse_mean": 1.497266623276472,
+    "pre_liquid_tau_mse_std": 0.04278171389872778,
+    "post_liquid_tau_mse_mean": 1.5273371293038132,
+    "post_liquid_tau_mse_std": 0.04409368744344183,
+    "paired_diff_post_minus_pre_mean": 0.03007050602734087,
+    "paired_diff_post_minus_pre_ci_95": [
+      0.02636807015389202,
+      0.03497030898630613
+    ],
+    "paired_ttest_t": 11.663767288775283,
+    "paired_ttest_p": 0.00030889289235830076
+  },
+  "per_seed": [
+    {
+      "base_seed": 42,
+      "split_seeds": {
+        "train": 10042,
+        "test": 30042
+      },
+      "pre_liquid_tau_test_mse": 1.4972852008268238,
+      "post_liquid_tau_test_mse": 1.5368308195918798,
+      "paired_diff_post_minus_pre": 0.03954561876505602,
+      "wall_seconds": 50.183
+    },
+    {
+      "base_seed": 43,
+      "split_seeds": {
+        "train": 10043,
+        "test": 30043
+      },
+      "pre_liquid_tau_test_mse": 1.4569670236632228,
+      "post_liquid_tau_test_mse": 1.486367585733533,
+      "paired_diff_post_minus_pre": 0.029400562070310166,
+      "wall_seconds": 49.25
+    },
+    {
+      "base_seed": 44,
+      "split_seeds": {
+        "train": 10044,
+        "test": 30044
+      },
+      "pre_liquid_tau_test_mse": 1.4757542613446712,
+      "post_liquid_tau_test_mse": 1.5025683879107237,
+      "paired_diff_post_minus_pre": 0.02681412656605242,
+      "wall_seconds": 46.435
+    },
+    {
+      "base_seed": 45,
+      "split_seeds": {
+        "train": 10045,
+        "test": 30045
+      },
+      "pre_liquid_tau_test_mse": 1.5689373832195996,
+      "post_liquid_tau_test_mse": 1.5991238381713628,
+      "paired_diff_post_minus_pre": 0.030186454951763197,
+      "wall_seconds": 46.152
+    },
+    {
+      "base_seed": 46,
+      "split_seeds": {
+        "train": 10046,
+        "test": 30046
+      },
+      "pre_liquid_tau_test_mse": 1.487389247328043,
+      "post_liquid_tau_test_mse": 1.5117950151115656,
+      "paired_diff_post_minus_pre": 0.024405767783522547,
+      "wall_seconds": 45.956
+    }
+  ]
+}

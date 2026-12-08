@@ -50,3 +50,7 @@ backend/worker/venv/
 
 # Research
 research/experiments/
+/research/paper5-sensiblegeometry-architecture/system-improvements.md
+/research/paper5-sensiblegeometry-architecture/notes/
+/research/paper5-sensiblegeometry-architecture/manuscript-002-annotated.pdf
+/research/paper5-sensiblegeometry-architecture/figures/blkbg/

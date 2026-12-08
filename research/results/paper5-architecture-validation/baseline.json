@@ -1,0 +1,120 @@
+{
+  "artifact": "paper5-p0-reproducible-baseline",
+  "captured_at": "2026-12-06T18:46:20-06:00",
+  "git": {
+    "commit": "57a29cd6f58d378f355552fbd86151cc36146c75",
+    "branch": "research/sensiblegeometry-architecture-validation",
+    "executable_code_modified": false,
+    "notes": "Staged/modified working-tree items at capture time were documentation/research organization only (.gitignore, README.md, research/*); no source files under engine/, frontend/, backend/, or research/python/ were modified."
+  },
+  "environment": {
+    "os": "macOS 26.6.2 (Build 25G83)",
+    "cpu": "Apple M1 Pro",
+    "cpu_cores": 8,
+    "memory_bytes": 17179869184,
+    "accelerator_in_runner": "CPU (torch.backends.mps.is_available() == False inside sandboxed runner; host Apple M1 Pro exposes MPS outside sandbox — do not assume identical accelerator availability across environments without explicit device selection)"
+  },
+  "runtimes_and_dependencies": {
+    "rustc": "1.96.0 (ac68faa20 2026-05-25)",
+    "cargo": "1.96.0 (30a34c682 2026-05-25)",
+    "wasm_pack": "0.15.0",
+    "node": "v25.9.0",
+    "npm": "11.12.1",
+    "go": "go1.26.4 darwin/arm64",
+    "python_bin": "/Library/Frameworks/Python.framework/Versions/3.11/bin/python3",
+    "python_resolved_executable": "/Library/Frameworks/Python.framework/Versions/3.11/bin/python3",
+    "python": "3.11.1",
+    "torch": "2.7.0",
+    "numpy": "2.4.6",
+    "jax": "0.10.2",
+    "flax": "0.12.0",
+    "frontend_installed": {
+      "svelte": "5.56.8",
+      "three": "0.185.1",
+      "typescript": "6.0.3",
+      "vite": "8.2.0",
+      "vitest": "4.1.10",
+      "svelte-check": "4.7.4"
+    }
+  },
+  "wasm_build": {
+    "working_directory": "engine/",
+    "command": "wasm-pack build --target web",
+    "source_commit": "57a29cd6f58d378f355552fbd86151cc36146c75",
+    "duration_seconds": 0.51,
+    "outputs_sha256": {
+      "engine/pkg/engine_bg.wasm": "ade217c6fc773df636375facfa69a6e15c1c1739b8e72e98e063768666b9fdf0",
+      "engine/pkg/engine.js": "b33b11af58ef8865df84162784c8564012f15926758cc4e61ea3576eb37d2ae9"
+    }
+  },
+  "checks": [
+    {
+      "id": "rust-engine",
+      "working_directory": "engine/",
+      "command": "cargo test",
+      "status": "pass",
+      "passed": 2,
+      "failed": 0,
+      "tests": [
+        "tests::test_e1_e2_anticommute",
+        "tests::test_e1_squared_is_1"
+      ]
+    },
+    {
+      "id": "frontend-typecheck",
+      "working_directory": "frontend/",
+      "command": "npm run check",
+      "status": "pass",
+      "errors": 0,
+      "warnings": 8,
+      "notes": "8 pre-existing Svelte compiler/CSS warnings across 4 files"
+    },
+    {
+      "id": "frontend-unit-and-jax-runtime",
+      "working_directory": "frontend/",
+      "command": "PYTHON=/Library/Frameworks/Python.framework/Versions/3.11/bin/python3 npm test",
+      "resolved_python": "/Library/Frameworks/Python.framework/Versions/3.11/bin/python3",
+      "status": "pass",
+      "files_passed": 4,
+      "passed": 17,
+      "failed": 0,
+      "breakdown": {
+        "src/lib/physics/JAXExporter.test.ts": 5,
+        "src/lib/physics/CliffordLiquidNetwork.test.ts": 6,
+        "src/lib/domainState.test.ts": 2,
+        "src/lib/physics/JAXExporter.runtime.test.ts": 4
+      }
+    },
+    {
+      "id": "pytorch-self-test",
+      "working_directory": ".",
+      "command": "/Library/Frameworks/Python.framework/Versions/3.11/bin/python3 research/python/clifford_ltc.py",
+      "status": "pass",
+      "output": "PyTorch Clifford Cl(3,0) cross-validation and liquid_tau conformance PASSED!"
+    },
+    {
+      "id": "go-backend-uncached",
+      "working_directory": "backend/",
+      "command": "go test -count=1 -v ./...",
+      "status": "pass",
+      "cached": false,
+      "passed": 7,
+      "failed": 0,
+      "duration_seconds": 0.561,
+      "notes": "7 subtests in TestIsAllowedWebSocketOrigin; sensiblegeometry-backend/proto has no test files."
+    }
+  ],
+  "artifact_isolation": {
+    "historical_v2_benchmark": "research/results/gnc_bench_results.json",
+    "historical_v2_preserved_untouched": true,
+    "paper5_artifact_directory": "research/results/paper5-architecture-validation/"
+  },
+  "submission_target": {
+    "venue": "IEEE SysCon 2027",
+    "edas_url": "https://edas.info/N35729",
+    "track": "Special Session: Engineering Decision Advantage in Complex Systems",
+    "page_limit": "4-8 pages (IEEEtran conference)",
+    "keyword_limit": 6,
+    "last_observed_deadline": "2026-12-08 (verify against live EDAS instructions before submission)"
+  }
+}

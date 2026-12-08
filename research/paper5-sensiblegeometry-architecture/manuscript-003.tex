@@ -1,0 +1,466 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{url}
+\urlstyle{same}
+\usepackage{microtype}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\emergencystretch=1.5em
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{7pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{8pt plus 2pt minus 2pt}
+\pagestyle{empty}
+
+% Subtle, compact inline code styling (avoids wide Courier rivers in IEEE columns)
+\newcommand{\code}[1]{\begingroup\setlength{\fboxsep}{1.1pt}\colorbox{gray!10}{\footnotesize\ttfamily #1}\endgroup}
+
+\title{SensibleGeometry: Architecture and Verification Boundaries for Multi-Runtime Geometric Learning}
+\author{\IEEEauthorblockN{Erick Oduniyi}
+\IEEEauthorblockA{Intelligent Interfaces Group\\
+eeoduniyi@gmail.com}}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+\begin{abstract}
+\input{abstract-003.tex}
+\end{abstract}
+\begin{IEEEkeywords}
+systems architecture, geometric algebra, numerical conformance, recurrent networks, software verification, provenance
+\end{IEEEkeywords}
+
+\section{Introduction}
+Scientific and engineering workspaces increasingly combine interactive 3D scenes, learned dynamical models, code generators, and benchmark dashboards inside a single browser viewport. A shared mathematical label across these components does not guarantee that each runtime uses the same basis ordering, sign convention, state semantics, or numerical precision. Equally, a visible control panel does not guarantee that edits modify an active simulation, nor does a plotted metric guarantee live computation. These distinctions matter whenever a system is used to explore physical-system models, well before any connection to physical equipment is contemplated.
+
+We investigate these boundaries through SensibleGeometry\footnote{\raggedright Software: \url{https://github.com/Intelligent-Interfaces/sensiblegeometry}}, an open-source software research system uniting a Rust and WebAssembly Clifford algebra engine, a browser-based modeling and simulation workspace in TypeScript, an offline PyTorch model, and a code generator targeting JAX (via Flax) and VHDL (with JAX as the runtime-verified target). Its scenes run on synthetic inputs; the system is not presented as a validated physical digital twin or a safety-certified controller. Our central systems question is: \emph{how can the representation, execution boundaries, and evidence of a geometric learning system be described and verified across heterogeneous runtimes?}
+
+To answer this question, we organize SensibleGeometry around four transferable concerns: representation, recurrent-state semantics, numerical conformance, and reproducible artifact tracking. We trace $\operatorname{Cl}(3,0)$ multivectors across all four runtimes and an Euler-style liquid time-constant (LTC) update across TypeScript, PyTorch, and generated JAX (with Rust and WebAssembly implementing algebra only), while mapping which browser bindings are active and which remain isolated. We then pair this architecture with three bounded empirical checks: a matched cross-runtime conformance harness against an independent first-principles reference with full-adapter mutation tests, a finite $\mathrm{SO}(3)$ rotation study showing that the current PyTorch node is not rotationally equivariant, and a five-seed held-out observable-sensor event benchmark comparing a compact 11-active-parameter Clifford network against matched non-geometric, persistence, clock, and input-norm controls. Rather than claiming universal laws from one system, this case shows how an inspectable verification thread from mathematical formulation through compiled engines, browser controls, generated code, and benchmark artifacts addresses the digital-thread integration challenge highlighted in recent digital twin reviews~\cite{iranshahi2025}.
+
+\section{Background}
+Evaluating a multi-runtime geometric learning workspace requires separating mathematical representations, digital twin terminology, and architecture-description standards.
+
+\subsection{Geometric Algebra and Liquid Dynamics}
+Clifford geometric algebra $\operatorname{Cl}(3,0)$ unifies scalars, vectors, oriented planar bivectors, and volumetric trivectors in a single associative algebra~\cite{dorst}. Rotations by angle $\theta$ in a unit bivector plane $\hat{B}$ are represented by rotors $R = \cos(\theta/2) - \hat{B}\sin(\theta/2)$ acting uniformly via the sandwich product $M' = R M \tilde{R}$. Liquid time-constant (LTC) networks~\cite{hasani} formulate hidden-state evolution as an input-dependent ordinary differential equation whose effective time constant adapts smoothly under large perturbations.
+
+\subsection{Digital Twins and Architecture Standards}
+Precise terminology prevents browser simulations from being conflated with industrial deployments. NIST's digital twin overview~\cite{nist_dt} and definitions guide~\cite{nist_defs} emphasize that a digital twin requires an identified physical asset, a documented data connection, a defined state-update process, and explicit validation status. A synthetic browser scene alone does not satisfy these criteria; we therefore describe SensibleGeometry's scenes as simulated models or digital twin systems.
+
+For architectural clarity, ISO/IEC/IEEE 42010:2022 distinguishes an architecture from its description and structures descriptions around stakeholder concerns~\cite{iso42010}. We use this framing as conceptual context without claiming standard conformance. Similarly, W3C PROV-DM~\cite{prov} provides a standard data model for entity, activity, and agent lineage that informs our target interactive provenance layer alongside the run-level commit, hash, and environment records implemented here.
+
+\section{Literature Review}
+\subsection{Equivariance and Numerical Software Realization}
+Ruhe et al.~\cite{ruhe} show that encoding inputs as multivectors does not by itself make a nonlinear neural network $E(3)$-equivariant or $\mathrm{SO}(3)$-equivariant; achieving strict equivariance requires specialized equivariant layer and activation designs. Distinguishing geometric representation from verified equivariance is therefore essential when documenting system capabilities. Translating continuous-time formulations into executable software also introduces discretization choices, basis conventions, and floating-point effects. Flessing, Devadze, and Streif~\cite{flessing2021} demonstrate in controller verification that mathematically proven properties can fail after numerical software realization, motivating explicit conformance checks between mathematical specifications and running code.
+
+\subsection{Digital Threads and Interactive Workspaces}
+A recent cross-domain review by Iranshahi et al.~\cite{iranshahi2025} distinguishes digital models, digital shadows, and digital twins, assessing engineering digital twin maturity at TRL~4.8 out of~9 and identifying integration with the underlying data chain (digital thread) as the primary unresolved challenge. From human factors, Endsley's situation awareness framework~\cite{endsley1995} and Vicente and Rasmussen's ecological interface design~\cite{vicente1992} motivate keeping system state, data origin, and constraints visible to operators without equating 3D graphics with validated comprehension.
+
+SensibleGeometry sits alongside mature physics engines such as MuJoCo~\cite{mujoco_docs}, which provides rigid-body and contact-rich simulation, standardized model formats, programmable C and Python APIs, and browser-based inspection. Rather than competing on physics fidelity, SensibleGeometry explores a complementary operator-facing workspace centered on $\operatorname{Cl}(3,0)$ geometric representations, visual pipeline configuration, and executable JAX and VHDL code generation. In the wind-turbine domain used as our illustrative scenario, physical validation requires dedicated aerodynamic or structural testbeds, such as wind-tunnel identification of waked turbine dynamics~\cite{randino2026} or full-scale optical fatigue measurement against strain gauges~\cite{wei2026}. Our browser turbine scene is explicitly a synthetic testbed for architectural inspection rather than a substitute for such physical experiments.
+
+\section{Theoretical Framework}
+\subsection{Multivector Representation in $\operatorname{Cl}(3,0)$}
+Over an orthonormal basis $\{e_1, e_2, e_3\}$ satisfying $e_i e_j + e_j e_i = 2\delta_{ij}$, a general $\operatorname{Cl}(3,0)$ multivector spans $2^3 = 8$ components across four grades~\cite{dorst}:
+\begin{equation}
+ M = s + x e_1 + y e_2 + z e_3 + xy e_{12} + yz e_{23} + zx e_{31} + t e_{123}.
+ \label{eq:mv}
+\end{equation}
+All four codebases share the ordered tuple $(s, x, y, z, xy, yz, zx, t)$ with $e_{31} = e_3 e_1 = -e_1 e_3$ rather than $e_{13}$.
+
+\subsection{Discrete Clifford LTC Node}
+SensibleGeometry implements an explicit Euler-style update rather than claiming to reproduce every continuous-time LTC solver. For multivector inputs $I_i$, weights $w_i$, bias $b$, state $x_k$, and positive base time constant $\tau$, the TypeScript, PyTorch, and generated JAX node implementations compute
+\begin{align}
+ c_k &= b + \sum_i w_i I_i + 0.5 x_k, \label{eq:coupling} \\
+ f_k &= \sigma(c_k) - 0.5, \label{eq:act} \\
+ \tau_{\mathrm{liq}} &= \left(\tau^{-1} + \sum_{j=0}^{3} |f_{k,j}|\right)^{-1}, \label{eq:tau} \\
+ x_{k+1} &= x_k + \Delta t \left(-x_k / \tau_{\mathrm{liq}} + f_k\right). \label{eq:update}
+\end{align}
+Here $w_i I_i$ is the $\operatorname{Cl}(3,0)$ geometric product with the weight on the left, $\sigma$ is the componentwise logistic sigmoid, and $\tau_{\mathrm{liq}}$ sums the absolute scalar and vector components ($j \in \{0, 1, 2, 3\}$).
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  panelA/.style={draw=blue!30!black!40,rounded corners=3pt,fill=blue!2,inner sep=7pt},
+  panelB/.style={draw=teal!40!black!40,rounded corners=3pt,fill=teal!2,inner sep=7pt},
+  hdr/.style={font=\sffamily\footnotesize\bfseries,text=black!85},
+  cardA/.style={draw=black!25,rounded corners=2.5pt,fill=white,minimum width=39mm,minimum height=17.5mm,inner sep=0pt},
+  cardB/.style={draw=black!25,rounded corners=2.5pt,fill=white,minimum width=53.5mm,minimum height=21.5mm,inner sep=0pt},
+  chdrA/.style={font=\sffamily\scriptsize\bfseries,fill=blue!10,draw=blue!25,rounded corners=2pt,minimum width=39mm,minimum height=5.2mm,align=center,inner sep=2pt},
+  chdrB/.style={font=\sffamily\scriptsize\bfseries,fill=teal!11,draw=teal!30,rounded corners=2pt,minimum width=53.5mm,minimum height=5.2mm,align=center,inner sep=2pt},
+  cbodyA/.style={font=\sffamily\scriptsize,text width=36mm,align=left,inner sep=3.5pt},
+  cbodyB/.style={font=\sffamily\scriptsize,text width=50.5mm,align=left,inner sep=3.5pt}
+]
+ % ── Panel A ──────────────────────────────────────────────────────────────
+ \node[panelA,minimum width=174mm,minimum height=29mm] (pA) at (0,0) {};
+ \node[hdr,anchor=north west] at ([xshift=6pt,yshift=-4pt]pA.north west) {Panel A: Shared $\operatorname{Cl}(3,0)$ Representation and Geometric Product (All Four Runtimes)};
+
+ \foreach \x/\title/\body in {
+   -64.5mm/{Rust / WASM (\texttt{f64})}/{\textbf{Layout:} \texttt{[f64; 8]}\\\textbf{Product:} 64-term scalar\\\textbf{Scope:} \textbf{Algebra only}},
+   -21.5mm/{TypeScript (\texttt{f64})}/{\textbf{Layout:} 8 named fields\\\textbf{Product:} 64-term scalar\\\textbf{Scope:} Algebra and LTC},
+    21.5mm/{PyTorch (\texttt{CPU f32})}/{\textbf{Layout:} \texttt{[..., 8]} tensor\\\textbf{Product:} $8\times 8$ matrix $M(a)b$\\\textbf{Scope:} Algebra and LTC},
+    64.5mm/{Gen.\ JAX (\texttt{CPU f32})}/{\textbf{Layout:} \texttt{[batch, n, 8]}\\\textbf{Product:} 64-term stacked\\\textbf{Scope:} Algebra and LTC}
+ }{
+   \node[cardA] (cA) at (\x,-2.6mm) {};
+   \node[chdrA,anchor=north] at (cA.north) {\title};
+   \node[cbodyA,anchor=north west] at ([xshift=1.5pt,yshift=-5.4mm]cA.north west) {\body};
+ }
+
+ % ── Panel B ──────────────────────────────────────────────────────────────
+ \node[panelB,minimum width=174mm,minimum height=33.5mm,below=3.5mm of pA] (pB) {};
+ \node[hdr,anchor=north west] at ([xshift=6pt,yshift=-4pt]pB.north west) {Panel B: Euler-Style Clifford LTC Update (Three Runtimes; Rust/WASM Implements Algebra Only)};
+
+ \foreach \x/\title/\body in {
+   -57mm/{TypeScript (\texttt{CliffordLTCNode})}/{\textbf{State:} mutable \texttt{this.state}\\\textbf{Inputs:} array of multivectors\\\textbf{Reset:} explicit \texttt{restoreState()}\\\textbf{Runtime:} browser-local execution},
+     0mm/{PyTorch (\texttt{PyTorchCliffordLTCNode})}/{\textbf{State:} explicit \texttt{[batch, 8]}\\\textbf{Inputs:} \texttt{[batch, inputs, 8]}\\\textbf{Weights:} \texttt{(inputs, 8)}, left-mult\\\textbf{Training:} autograd BPTT},
+    57mm/{Gen.\ JAX (\texttt{CliffordLTCNetwork})}/{\textbf{State:} raw \texttt{state\_i} in \texttt{next\_hidden}\\\textbf{Inputs:} \texttt{[batch, width, 8]}\\\textbf{Weights:} \texttt{(prev, width, 8)}, left-mult\\\textbf{Post-state:} norm and dropout downstream}
+ }{
+   \node[cardB] (cB) at (\x,-37.5mm) {};
+   \node[chdrB,anchor=north] at (cB.north) {\title};
+   \node[cbodyB,anchor=north west] at ([xshift=1.5pt,yshift=-5.4mm]cB.north west) {\body};
+ }
+\end{tikzpicture}
+\caption{Comparative representation and state-handling exhibit across SensibleGeometry's runtimes. Panel~A maps the shared $\operatorname{Cl}(3,0)$ layout across all four runtimes; Panel~B maps the Euler-style LTC update across the three runtimes that implement it (Rust/WASM implements algebra only).}
+\label{fig:exhibit}
+\end{figure*}
+
+Fig.~\ref{fig:exhibit} summarizes how \eqref{eq:mv} through \eqref{eq:update} map across runtimes, separating the four-runtime algebraic layer (Panel~A) from the three-runtime LTC state update (Panel~B). In generated JAX models, each recurrent layer stores the raw Euler-updated state $x_{k+1}$ in \code{next\_hidden} before applying optional grade masks, geometric RMS layer normalization, or dropout downstream. Training uses mean squared error plus $0.1\times$ squared multivector norm error (ensuring zero gradient at an exact fit) and requires a fresh pseudorandom key whenever dropout is enabled.
+
+\subsection{Architectural Boundaries and Workspace Realization}
+Fig.~\ref{fig:architecture} traces verified active bindings alongside disconnected and isolated boundaries in the browser workspace. The Model Builder passes layer configurations to the Code Inspector (which generates editable JAX, VHDL, and JSON outputs) and dispatches strategy-change events to the 3D scene. The scene initializes the Rust and WebAssembly algebra engine in the browser and polls live simulation metrics into reactive state rendered by the Benchmark view alongside visibly labeled static illustrations. An optional local Go WebSocket gateway (\code{/ws}) is also implemented to enforce localhost or same-host origins for local telemetry development, operating independently of the browser-only simulation path.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw,rounded corners=2pt,align=center,font=\sffamily\footnotesize,minimum height=11mm,inner sep=4pt,text width=27mm},
+  ui/.style={box,fill=blue!7},
+  sim/.style={box,fill=teal!9},
+  iso/.style={box,fill=orange!9},
+  ext/.style={box,fill=gray!10},
+  act/.style={-{Latex[length=2mm,width=1.3mm]},thick},
+  disc/.style={-{Latex[length=2mm,width=1.3mm]},thick,dashed,red!75!black}
+]
+ \node[iso] (train) {\textbf{Training HUD}\\Local \texttt{LTC(4,2)}\\(2 Fixed Vectors)};
+ \node[ui,right=10mm of train] (builder) {\textbf{Model Builder}\\Presets, Strategy,\\Layer Pipeline};
+ \node[sim,right=22mm of builder] (scene) {\textbf{3D Turbine Scene}\\\texttt{Canvas.svelte},\\\texttt{WindTurbine.ts}};
+ \node[sim,right=15mm of scene] (wasm) {\textbf{Rust/WASM Engine}\\\texttt{engine/pkg}\\($\operatorname{Cl}(3,0)$ Algebra)};
+
+ \node[ui,below=11mm of builder] (export) {\textbf{Code Inspector}\\Editable JAX,\\VHDL, JSON};
+ \node[ui,below=11mm of scene] (view) {\textbf{Benchmark View}\\Live Metric Tiles,\\Static Panels};
+ \node[ext,below=11mm of wasm] (offline) {\textbf{Offline and Dev Tiers}\\PyTorch Scripts,\\Go \texttt{/ws} Gateway};
+
+ \draw[act] ([yshift=5.5pt]builder.east) -- node[above,font=\sffamily\scriptsize] {Domain, strategy} ([yshift=5.5pt]scene.west);
+ \draw[act] (builder.south) -- node[right,font=\sffamily\scriptsize] {\texttt{modelLayers}} (export.north);
+ \draw[act] (scene.east) -- node[above,font=\sffamily\scriptsize] {Init / algebra} (wasm.west);
+ \draw[act] (scene.south) -- node[right,font=\sffamily\scriptsize] {\texttt{liveMetrics}} (view.north);
+ \draw[act] (train.south) |- node[pos=0.75,below,font=\sffamily\scriptsize] {\texttt{trainingState}} (export.west);
+
+ \draw[disc] ([yshift=-5.5pt]builder.east) -- node[below,font=\sffamily\scriptsize,text=red!75!black,align=center] {\texttt{model-update}\\(no listener)} ([yshift=-5.5pt]scene.west);
+ \draw[disc] (train.north) -- ++(0,4.5mm) -| node[pos=0.25,above,font=\sffamily\scriptsize,text=red!75!black] {No weight push to 3D turbine scene} (scene.north);
+ \node[font=\sffamily\scriptsize,text=red!75!black,below=2.5mm of offline,align=center] {Separate execution (not browser-streamed)};
+\end{tikzpicture}
+\caption{Source-traced architectural boundaries at revision \texttt{dc05765}. Solid black arrows denote verified active bindings, including in-browser Rust/WASM algebra initialized by \texttt{Canvas.svelte}; dashed red arrows denote unwired events (\texttt{gnc:model-update}, \texttt{gnc:bind}) or isolated execution paths.}
+\label{fig:architecture}
+\end{figure*}
+
+Three boundaries govern interpretation. First, layer edits dispatch \code{gnc:model-update} and \code{gnc:bind} events with no registered listeners in the frontend: pipeline edits update the diagram and exported code rather than reconfiguring the active 3D controller. Second, the Training HUD runs a local four-node finite-difference loop over two fixed vectors without pushing weights to the scene. Third, offline PyTorch scripts and the optional Go gateway execute independently of the browser session. Fig.~\ref{fig:turbine_vars} illustrates the synthetic single-turbine variable mapping used across the workspace and held-out benchmark.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[>=Latex, font=\sffamily\scriptsize]
+ \node[anchor=south west, inner sep=0] (img) at (0,0) {\includegraphics[width=0.56\columnwidth]{figures/SG-fig-3-nobg.png}};
+ \begin{scope}[x={(img.south east)}, y={(img.north west)}]
+  % Inflow wind arrow w_t (front-left toward hub at ~0.48, 0.42)
+  \draw[thick, blue!75!black, ->] (0.04, 0.25) -- (0.34, 0.39);
+  \node[align=left, blue!75!black] at (0.14, 0.16) {$w_t$ (AR(1) +\\[-1pt]pulse / shift)};
+  % Rotor response arc around hub
+  \draw[thick, teal!75!black, ->] (0.38, 0.56) arc (140:35:0.13);
+  \node[teal!75!black] at (0.28, 0.61) {$\dot{\omega}_t$};
+  % Observable sensor mapping callout (upper right)
+  \draw[thick, orange!80!black, ->] (0.58, 0.46) -- (0.69, 0.59);
+  \node[draw=orange!70!black, fill=white, rounded corners=2pt, align=left, inner sep=2.5pt, anchor=west] at (0.52, 0.72)
+    {\textbf{Observable} $x_t \in \mathbb{R}^3$\\[-1pt]
+     $[\text{pos\_err}_t, \text{vel\_err}_t, w_{\text{obs},t}]$\\[-1pt]
+     {\tiny $\hookrightarrow [e_1, e_2, e_3]$ in $\operatorname{Cl}(3,0)$}};
+ \end{scope}
+\end{tikzpicture}
+\caption{Annotated GE Haliade-X model from SensibleGeometry showing the synthetic single-turbine variable mapping used in the workspace and held-out event benchmark (Table~\ref{tab:bench}), inspired by turbine-variable diagrams~\cite{randino2026}. Ambient AR(1) inflow wind $w_t$ plus randomized transient pulses or sustained shifts drives a damped mechanical response; forecasters observe only noisy $x_t \in \mathbb{R}^3$ and predict $x_{t+1}$.}
+\label{fig:turbine_vars}
+\end{figure}
+
+\subsection{Interactive Workspace Showcase}
+Fig.~\ref{fig:ui} presents four annotated captures of the dark-mode workspace running the \emph{GE Haliade-X 14MW} wind turbine model. In the 3D Canvas (Fig.~\ref{fig:ui}a), the simulated rotor responds to a synthetic wind-particle field while the bottom dock switches domains and views. In the Model Builder (Fig.~\ref{fig:ui}b), strategy selection (\emph{Clifford-Liquid GNC}) updates the active scene controller, whereas layer edits update the pipeline diagram and exported code without reconfiguring the 3D controller. Opening the Code Inspector (Fig.~\ref{fig:ui}c) displays the generated JAX program, including explicit dropout RNG enforcement (\code{HAS\_DROPOUT = True}), target-shape guards, and the squared norm error in \code{compute\_loss}. Finally, the Benchmark Summary (Fig.~\ref{fig:ui}d) pairs live domain-unit tiles (\code{18.11 RPM}, \code{7281.1 RPM$\cdot$s}, \code{0 ms}) with a visibly disclaimed static comparison card labeling the system representation as \emph{Cl(3,0) (Non-equivariant)}. Switching to an uninstrumented domain such as \emph{Umbrellas} clears all live tiles to \code{N/A}.
+
+\begin{figure*}[t]
+\centering
+\begin{minipage}[t]{0.49\textwidth}
+ \centering
+ \begin{tikzpicture}
+  \node[anchor=south west,inner sep=0] (img) at (0,0) {\includegraphics[width=\linewidth]{figures/ui-builder-haliade-example-002.png}};
+  \begin{scope}[x={(img.south east)},y={(img.north west)}]
+   \draw[cyan!75!white,thick,rounded corners=2pt] (0.39,0.45) rectangle (0.58,0.92);
+   \node[circle,fill=cyan!70!black,text=white,font=\sffamily\tiny\bfseries,inner sep=1.2pt] at (0.60,0.89) {1};
+   \draw[teal!70!white,thick,rounded corners=2pt] (0.34,0.01) rectangle (0.66,0.14);
+   \node[circle,fill=teal!80!black,text=white,font=\sffamily\tiny\bfseries,inner sep=1.2pt] at (0.68,0.12) {2};
+  \end{scope}
+ \end{tikzpicture}
+ \\[2pt]{\scriptsize (a) 3D Canvas: (1)~simulated GE Haliade-X 14MW rotor in synthetic wind field, (2)~domain selector and studio dock.}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\textwidth}
+ \centering
+ \begin{tikzpicture}
+  \node[anchor=south west,inner sep=0] (img) at (0,0) {\includegraphics[width=\linewidth]{figures/ui-builder-crop.png}};
+  \begin{scope}[x={(img.south east)},y={(img.north west)}]
+   \draw[teal!70!white,thick,rounded corners=2pt] (0.36,0.75) rectangle (0.64,0.81);
+   \node[circle,fill=teal!80!black,text=white,font=\sffamily\tiny\bfseries,inner sep=1.2pt] at (0.66,0.79) {1};
+   \draw[orange!90!white,thick,dashed,rounded corners=2pt] (0.30,0.44) rectangle (0.70,0.55);
+   \node[circle,fill=orange!85!black,text=white,font=\sffamily\tiny\bfseries,inner sep=1.2pt] at (0.72,0.53) {2};
+  \end{scope}
+ \end{tikzpicture}
+ \\[2pt]{\scriptsize (b) Model Builder: (1)~wired strategy selector (\emph{Clifford-Liquid GNC}), (2)~layer pipeline (updates Code Inspector; \texttt{model-update} unwired).}
+\end{minipage}
+
+\vspace{4pt}
+
+\begin{minipage}[t]{0.49\textwidth}
+ \centering
+ \begin{tikzpicture}
+  \node[anchor=south west,inner sep=0] (img) at (0,0) {\includegraphics[width=\linewidth]{figures/ui-inspector-crop.png}};
+  \begin{scope}[x={(img.south east)},y={(img.north west)}]
+   \draw[cyan!75!white,thick,rounded corners=2pt] (0.21,0.91) rectangle (0.41,0.97);
+   \node[circle,fill=cyan!70!black,text=white,font=\sffamily\tiny\bfseries,inner sep=1.2pt] at (0.43,0.94) {1};
+   \draw[teal!70!white,thick,rounded corners=2pt] (0.25,0.08) rectangle (0.61,0.34);
+   \node[circle,fill=teal!80!black,text=white,font=\sffamily\tiny\bfseries,inner sep=1.2pt] at (0.63,0.31) {2};
+  \end{scope}
+ \end{tikzpicture}
+ \\[2pt]{\scriptsize (c) Code Inspector: (1)~editable JAX/VHDL/Schema export tabs, (2)~target-shape guard and squared norm error in \texttt{compute\_loss}.}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\textwidth}
+ \centering
+ \begin{tikzpicture}
+  \node[anchor=south west,inner sep=0] (img) at (0,0) {\includegraphics[width=\linewidth]{figures/ui-benchmark-crop.png}};
+  \begin{scope}[x={(img.south east)},y={(img.north west)}]
+   \draw[teal!70!white,thick,rounded corners=2pt] (0.34,0.68) rectangle (0.66,0.77);
+   \node[circle,fill=teal!80!black,text=white,font=\sffamily\tiny\bfseries,inner sep=1.2pt] at (0.68,0.75) {1};
+   \draw[orange!90!white,thick,dashed,rounded corners=2pt] (0.34,0.53) rectangle (0.66,0.67);
+   \node[circle,fill=orange!85!black,text=white,font=\sffamily\tiny\bfseries,inner sep=1.2pt] at (0.68,0.65) {2};
+  \end{scope}
+ \end{tikzpicture}
+ \\[2pt]{\scriptsize (d) Benchmark Summary: (1)~live \texttt{RPM} simulation tiles, (2)~disclaimed static comparison cards (\emph{Cl(3,0) (Non-equivariant)}).}
+\end{minipage}
+\caption{Annotated dark-mode captures of the SensibleGeometry workspace running the \emph{GE Haliade-X 14MW} wind turbine scenario. Solid boxes highlight active simulation, code-generation, and live-metric elements; dashed amber boxes mark unwired pipeline edits and static illustrative panels.}
+\label{fig:ui}
+\end{figure*}
+
+Table~\ref{tab:contracts} summarizes the five architectural contracts and their retained verification evidence.
+
+\begin{table}[t]
+\caption{Architectural concerns, contracts, and retained evidence}
+\label{tab:contracts}
+\centering
+\begin{tabular}{@{}p{0.19\columnwidth}p{0.76\columnwidth}@{}}
+\toprule
+Concern & Contract and retained verification evidence \\
+\midrule
+Representation & Shared basis order $(s,x,y,z,xy,yz,zx,t)$ with $e_{31}=e_3 e_1$. Verified on 64 basis products and 4 mixed-grade cases across 4 runtimes (Table~\ref{tab:conformance}). \\
+State & Explicit reset, raw Euler state retention, and downstream-only norm and dropout. Verified via 5-step rollout and 4 live JAX runtime tests. \\
+Conformance & Matched CPU fixtures against independent \texttt{float64} reference ($|a-b|\le 10^{-6}+10^{-5}|b|$) with full-adapter mutation tests (Table~\ref{tab:conformance}). \\
+Artifact tracking & Git commit, SHA-256 source and protocol hashes, endpoint verification, domain units, stale-metric clearing, and collision-protected run directories. \\
+Boundary & Active versus disconnected browser paths traced in source and Chrome; Go \texttt{/ws} origin restriction verified uncached (7/7 subtests). \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Validation and Results}
+\subsection{Baseline Checks and Matched Cross-Runtime Conformance}
+At baseline commit \code{57a29cd} (macOS~26.6.2, Apple M1 Pro, Rust~1.96.0, Node~25.9.0, Go~1.26.4, Python~3.11.1, PyTorch~2.7.0, JAX~0.10.2, Flax~0.12.0), all uncached baseline suites passed: Rust \code{cargo test} (2/2), frontend \code{npm run check} (0 errors, 8 pre-existing warnings), pinned-interpreter \code{npm test} (17/17 across 4 files, including 4 live JAX runtime tests), PyTorch self-test, and uncached Go tests (7/7 WebSocket origin subtests). In addition, 20 Python protocol and metric gate tests pass at commit \code{44ddc0d} (9 for the legacy v3 suite and 11 for the observable-sensor event benchmark).
+
+To test numerical agreement beyond separate unit tests, we ran a reproducible conformance harness and fixture from clean commit \code{cda0843} on CPU. An independent first-principles $\operatorname{Cl}(3,0)$ Cayley-table reference (\code{float64}) was compared against the compiled Rust/WASM binary (\code{f64}, algebra only), TypeScript (\code{f64}), PyTorch (\code{CPU f32}), and generated JAX (\code{CPU f32}) under predeclared elementwise tolerance $|a-b| \le 10^{-6} + 10^{-5}|b|$. The algebra suite tested all 64 ordered basis-blade products and 4 mixed-grade pairs. The matched single-node LTC suite tested two input channels across zero step ($\Delta t = 0$), zero initial state, a nonzero state separating liquid decay from fixed-$\tau$ decay by $0.3432$, and a 5-step mixed-grade rollout. Perturbing $w_{0,1}$ by $+0.01$ inside each LTC adapter served as a negative control. Table~\ref{tab:conformance} reports maximum residuals.
+
+\begin{table}[htbp]
+\caption{Matched cross-runtime conformance residuals at clean commit \texttt{cda0843} (CPU, tolerance $|a-b|\le 10^{-6}+10^{-5}|b|$)}
+\label{tab:conformance}
+\centering
+\scriptsize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Runtime (dtype) & Algebra max & LTC max & Mutation det. & Status \\
+\midrule
+Rust/WASM (\texttt{f64}) & $0.0$ & n/a$^\dagger$ & n/a$^\dagger$ & Pass \\
+TypeScript (\texttt{f64}) & $2.22\times 10^{-16}$ & $5.55\times 10^{-17}$ & $9.70\times 10^{-4}$ & Pass \\
+PyTorch (\texttt{f32}) & $2.86\times 10^{-7}$ & $5.62\times 10^{-8}$ & $9.70\times 10^{-4}$ & Pass \\
+Gen.\ JAX (\texttt{f32}) & $7.63\times 10^{-7}$ & $6.73\times 10^{-8}$ & $9.70\times 10^{-4}$ & Pass \\
+\bottomrule
+\multicolumn{5}{@{}l}{\tiny $^\dagger$Rust/WASM implements $\operatorname{Cl}(3,0)$ algebra only, not LTC state updates.}
+\end{tabular}
+\end{table}
+
+All checks passed within tolerance, establishing bounded numerical agreement on the matched single-node CPU subset without claiming full multi-layer or GPU equivalence.
+
+\subsection{Finite $\mathrm{SO}(3)$ Rotation Characterization}
+To bound equivariance claims empirically, we tested the PyTorch node from clean commit \code{bfe441f} (CPU \code{float32}), retaining all per-trial inputs, weights, biases, states, and outputs in the validation archive. Active right-handed rotors $R(\theta,\hat{u}) = \cos(\theta/2) - (u_x e_{23} + u_y e_{31} + u_z e_{12})\sin(\theta/2)$ were applied via $M' = R M \tilde{R}$ (Fig.~\ref{fig:rodrigues}). Ten independent rotation controls (identity, $R\tilde{R}=1$, six $+90^\circ$ axis checks, inverse round-trip, and Rodrigues $3\times 3$ cross-check) passed ($\max |e| \le 2.38\times 10^{-7}$).
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[scale=0.92, >=Latex, font=\sffamily\scriptsize]
+ % Coordinates (clean 3D-projected isometric layout)
+ \coordinate (O)     at (0, 0);
+ \coordinate (Utop)  at (0, 2.35);
+ \coordinate (Vpar)  at (0, 1.70);
+ \coordinate (Vperp) at (-1.35, -0.82);
+ \coordinate (Wvec)  at (1.55, -0.34);
+ \coordinate (VrotP) at (1.00, 0.36);
+ \coordinate (Vvec)  at ($(Vpar)+(Vperp)$);
+ \coordinate (Vrot)  at ($(Vpar)+(VrotP)$);
+
+ % Right-angle marker between v_perp and w = u_hat x v
+ \coordinate (ra1) at ($0.24*(Vperp)$);
+ \coordinate (ra2) at ($0.20*(Wvec)$);
+ \draw[black!70, thin] (ra1) -- ($(ra1)+(ra2)$) -- (ra2);
+
+ % Vertical projection rectangles (dotted)
+ \draw[black!60, densely dotted, semithick] (Vvec) -- (Vpar) -- (Vrot);
+ \draw[black!60, densely dotted, semithick] (Vvec) -- (Vperp);
+ \draw[black!60, densely dotted, semithick] (Vrot) -- (VrotP);
+ \draw[black!60, densely dotted, semithick] (O) -- (VrotP);
+
+ % Rotation arc theta in the orthogonal plane (from v_perp past w to v'_perp)
+ \draw[black!85, thick, ->]
+   ($0.58*(Vperp)$) .. controls (-0.15, -0.78) and (1.38, -0.25) .. ($0.78*(VrotP)$);
+ \node[right, black!90] at (1.16, 0.05) {$\theta$};
+
+ % Axis u_hat
+ \draw[thick, black!85, ->] (O) -- (Utop) node[above] {$\hat{u}$};
+ % Parallel component v_parallel
+ \draw[thick, red!75!black, ->] (O) -- (Vpar) node[midway, left=1pt] {$v_\parallel$};
+ % Original vector v and perpendicular component v_perp
+ \draw[thick, red!75!black, ->] (O) -- (Vvec) node[above left=-1pt] {$v$};
+ \draw[thick, red!75!black, densely dashed, ->] (O) -- (Vperp) node[left=1pt] {$v_\perp$};
+ % Orthogonal basis vector w = u_hat x v
+ \draw[thick, blue!70!black, ->] (O) -- (Wvec) node[below right=-1pt] {$w = \hat{u}\times v$};
+ % Rotated vector v' = R v R~
+ \draw[thick, teal!75!black, ->] (O) -- (Vrot) node[right=1pt] {$v' = R v \tilde{R}$};
+\end{tikzpicture}
+\caption{Geometric interpretation of the Rodrigues $3\times 3$ cross-check: decomposing $v = v_\parallel + v_\perp$ relative to unit axis $\hat{u}$, the rotor sandwich $v' = R(\theta,\hat{u})v\tilde{R}$ preserves $v_\parallel$ and rotates $v_\perp$ by angle $\theta$ in the plane spanned by $v_\perp$ and $w = \hat{u}\times v$.}
+\label{fig:rodrigues}
+\end{figure}
+
+We separated two rotation questions: fixed-parameter equivariance and transformed-parameter covariance (where weights $w$ and bias $b$ are also rotated), comparing respectively
+\begin{equation}
+ F(R I \tilde{R}, R x \tilde{R}; w, b) \;\;\text{and}\;\; F(R I \tilde{R}, R x \tilde{R}; R w \tilde{R}, R b \tilde{R})
+ \label{eq:rot_cmp}
+\end{equation}
+against the rotated output $R F(I, x; w, b)\tilde{R}$. Table~\ref{tab:rotation} summarizes deterministic cases and a seeded 32-trial random $\mathrm{SO}(3)$ sample (\code{seed=20261206}, uniform axes on $S^2$, $\theta \sim \mathrm{Uniform}(0,2\pi)$, 2-channel mixed-grade inputs, nonzero states, and random parameters).
+
+\begin{table}[t]
+\caption{Finite $\mathrm{SO}(3)$ rotation residuals for \texttt{PyTorchCliffordLTCNode} at clean commit \texttt{bfe441f} (CPU \texttt{float32})}
+\label{tab:rotation}
+\centering
+\scriptsize
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Test case / distribution & Fixed max $|e|$ & Transformed max $|e|$ \\
+\midrule
+Identity ($0^\circ$, mixed state) & $0.0$ & $0.0$ \\
+$+90^\circ$ about $e_3$ (default node) & $5.00\times 10^{-4}$ & $5.71\times 10^{-11}$ \\
+32 random trials: median & $0.0376$ & $0.0075$ \\
+32 random trials: p95 / max & $0.0738$ / $0.1226$ & $0.0209$ / $0.0229$ \\
+Fraction $\le 10^{-5}$ (32 trials) & $0\%$ & $0\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+This finite characterization establishes clearly that the implemented node is \emph{not} $\mathrm{SO}(3)$-equivariant in general, motivating explicit qualification in UI labels and documentation.
+
+\subsection{Held-Out Observable-Sensor Event Evaluation}
+To evaluate event detection without target leakage, we froze an observable-sensor forecasting-residual harness at commit \code{44ddc0d} (following two exploratory pilots on seeds \code{42--44}) and executed a 5-seed held-out evaluation (fresh seeds \code{1001--1005}, 8 epochs, 15 test sequences/seed, $64.4$\,s CPU wall time, $356.6$\,MiB peak RSS, verified disjoint from prior pilot seeds). Following the synthetic single-turbine variable mapping in Fig.~\ref{fig:turbine_vars}, each sequence runs a $1.6$\,s initialization warm-up followed by a $4.0$\,s evaluation window ($\Delta t = 0.02$\,s) with uniform-occupancy event placement across nominal, transient-pulse, and sustained-shift classes. Forecasters train label-free on nominal sequences (48 matched optimizer updates for both MLP and CliffordLTC) and predict next-step observable sensors $x_{t+1} \in \mathbb{R}^3$; thresholds are frozen on validation sustained-event samples targeting $80\%$ TPR (Table~\ref{tab:bench}).
+
+\begin{table}[t]
+\caption{Held-out observable-sensor event benchmark: mean per-seed test metrics across 5 seeds (\texttt{1001--1005}, 8 epochs, CPU, commit \texttt{44ddc0d})}
+\label{tab:bench}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.3pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Model & Act.\ (Reg.) & AUC (S/N)$^\dagger$ & AUC (S/T)$^\dagger$ & TPR$^\ddagger$ & N-FAR$^\ddagger$ & T-FAR$^\ddagger$ \\
+\midrule
+Constant & 0 (0) & $0.500$ & $0.500$ & $1.000$ & $1.000$ & $1.000$ \\
+TimeWindow & 0 (0) & $0.568$ & $0.461$ & $0.775$ & $0.732$ & $0.829$ \\
+Persistence & 0 (0) & $0.507$ & $0.310$ & $0.697$ & $0.716$ & $0.927$ \\
+MLP & 115 (115) & $0.589$ & $0.473$ & $0.713$ & $0.605$ & $0.772$ \\
+InputNorm & 0 (0) & $0.699$ & $0.641$ & $0.749$ & $0.484$ & $0.597$ \\
+CliffordLTC & 11 (16) & $0.701$ & $0.632$ & $0.743$ & $0.478$ & $0.610$ \\
+\bottomrule
+\multicolumn{7}{@{}l}{\tiny $^\dagger$Sustained vs.\ Nominal (S/N) and Sustained vs.\ Transient (S/T) exact AUC.}\\
+\multicolumn{7}{@{}l}{\tiny $^\ddagger$TPR, Nominal FAR (N-FAR), and Transient FAR (T-FAR) are time-step fractions.}
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\begin{minipage}[c]{0.44\textwidth}
+\centering
+\begin{tikzpicture}[
+  scale=0.84, transform shape,
+  font=\sffamily\scriptsize,
+  card/.style={draw=black!50,rounded corners=2pt,fill=blue!4,align=center,minimum height=9.5mm,inner sep=2pt},
+  proposed/.style={-{Latex[length=1.6mm,width=1mm]},dashed,thick}
+]
+ \node[anchor=west,font=\sffamily\scriptsize\bfseries] at (0,3.6) {(a) Proposed provenance flow};
+ \node[card,text width=22mm] (run) at (1.2,2.9) {Simulation or\\research run};
+ \node[card,text width=22mm] (record) at (4.2,2.9) {Scoped capture\\and run record};
+ \node[card,text width=22mm] (book) at (7.2,2.9) {R service /\\provBookR};
+ \draw[proposed] (run.east) -- (record.west);
+ \draw[proposed] (record.east) -- (book.west);
+ \node[anchor=west,font=\sffamily\scriptsize\bfseries] at (0,2.15) {(b) Illustrative booklet view};
+ \draw[rounded corners=2pt,draw=black!50,fill=gray!4] (0,0) rectangle (8.4,1.8);
+ \fill[blue!12,rounded corners=2pt] (0.03,1.38) rectangle (8.37,1.77);
+ \node[anchor=west,font=\sffamily\scriptsize\bfseries] at (0.18,1.58) {Provenance booklet};
+ \node[anchor=east,font=\sffamily\scriptsize] at (8.22,1.58) {Illustrative only};
+ \draw[black!25] (4.2,0.12) -- (4.2,1.28);
+ \node[anchor=north west,align=left] at (0.18,1.25)
+   {\textbf{Run overview}\\Capture scope: specified\\Status: incomplete};
+ \node[anchor=north west,align=left] at (4.38,1.25)
+   {\textbf{Activity and artifacts}\\Inputs $\rightarrow$ activity $\rightarrow$ output\\Artifact: not checked};
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.53\textwidth}
+\centering
+{\sffamily\scriptsize\bfseries (c) Traced wind-turbine lineage in provBookR}\\[2pt]
+\includegraphics[width=\linewidth]{figures/provbook-turbine-chapter-3-expanded.png}
+\end{minipage}
+\caption{Target interactive provenance layer: (a)~proposed capture and publication boundaries; (b)~an illustrative booklet layout showing explicit incomplete and unchecked states; (c)~Chapter~3 (\emph{Lineage and Data Flow}) of a standalone synthetic wind-turbine R trace rendered in provBookR~\cite{provbookr}, illustrating how inputs, operations, variables, and output artifacts can be inspected. Dashed arrows denote proposed integration boundaries rather than an implemented live link to SensibleGeometry.}
+\label{fig:provenance-concept}
+\end{figure*}
+
+Table~\ref{tab:bench} illustrates why explicit controls matter. The interior clock control (\code{TimeWindow}) averaged $0.568 \pm 0.105$ S/N AUC ($95\%$ CI $[0.478, 0.640]$), bounding residual timing signal on the held-out split. Under matched 48-step training, \code{CliffordLTC} (11 gradient-verified active of 16 registered parameters; S/N AUC $0.701 \pm 0.091$ sample SD) outperforms \code{MLP} ($0.589 \pm 0.092$) and \code{Persistence} ($0.507 \pm 0.034$), yet performs nearly identically to the zero-parameter \code{InputNorm} control ($0.699 \pm 0.092$). All non-constant detectors retain high nominal ($47.8\%$--$73.2\%$) and transient ($59.7\%$--$92.7\%$) false-alarm rates, while \code{Constant} flags $100\%$ of all steps. These synthetic results therefore do not establish a detection advantage over simple input-norm monitoring.
+
+\section{Limitations, Future Work, and Conclusion}
+This study has explicit boundaries: (1)~matched cross-runtime conformance covers a single-node CPU subset rather than multi-layer GPU equivalence; (2)~builder layer edits and the local Training HUD remain decoupled from the active 3D turbine controller; (3)~the PyTorch node is not $\mathrm{SO}(3)$-equivariant, and redesigning it for strict equivariance is separate future work; and (4)~no human-participant study or physical asset deployment is reported.
+
+Future work includes extending the observable-sensor event-detection benchmark (longer training horizons, episode-level false-alarm rates per hour, and optional pretrained foundation forecasters), connecting an interactive provenance viewer to SensibleGeometry's run records, and conducting independent domain studies on bearing prognostics and wind-drivetrain datasets.
+
+Fig.~\ref{fig:provenance-concept} illustrates this target interactive provenance layer, pairing a proposed run-capture workflow with an existing provBookR example~\cite{provbookr}. The example is not yet connected to SensibleGeometry; dashed arrows denote proposed integration boundaries rather than implemented data flows.
+
+In conclusion, SensibleGeometry demonstrates how a heterogeneous geometric learning system can be assessed transparently across compiled, browser, and machine-learning environments. A shared $\operatorname{Cl}(3,0)$ representation is useful, but trustworthy engineering interpretation depends on explicit state, boundary, numerical-conformance, and artifact-tracking contracts that make both verified behaviors and remaining limitations inspectable.
+
+\begin{thebibliography}{15}
+\bibitem{dorst} L.~Dorst, D.~Fontijne, and S.~Mann, \emph{Geometric Algebra for Computer Science}. Morgan Kaufmann, 2007.
+\bibitem{ruhe} D.~Ruhe, J.~Brandstetter, and P.~Forr\'{e}, ``Clifford group equivariant neural networks,'' in \emph{Proc. Adv. Neural Inf. Process. Syst.}, 2023.
+\bibitem{hasani} R.~Hasani, M.~Lechner, A.~Amini, D.~Rus, and R.~Grosu, ``Liquid time-constant networks,'' in \emph{Proc. AAAI Conf. Artif. Intell.}, vol.~35, no.~9, pp.~7657--7666, 2021.
+\bibitem{flessing2021} J.~Flessing, M.~Devadze, and S.~Streif, ``Formal verification of fixed-point controller implementations,'' in \emph{Proc. IEEE Conf. Control Technol. Appl.}, 2021.
+\bibitem{nist_dt} National Institute of Standards and Technology, ``Digital Twin Overview,'' NIST, 2023. [Online]. Available: \url{https://www.nist.gov/digital-twin}
+\bibitem{nist_defs} National Institute of Standards and Technology, ``Definitions and State of the Art,'' NIST Digital Twins. [Online]. Available: \url{https://www.nist.gov/digital-twins/definitions-and-state-art}
+\bibitem{iranshahi2025} K.~Iranshahi, J.~Brun, T.~Arnold, T.~Sergi, and U.~C. M\"{u}ller, ``Digital twins: Recent advances and future directions in engineering fields,'' \emph{Intell. Syst. Appl.}, vol.~26, p.~200516, 2025.
+\bibitem{iso42010} ISO/IEC/IEEE 42010:2022, \emph{Software, systems and enterprise: Architecture description}, 2022. [Online]. Available: \url{https://www.iso.org/standard/74393.html}
+\bibitem{prov} L.~Moreau and P.~Missier, Eds., \emph{PROV-DM: The PROV Data Model}, W3C Recommendation, 2013. [Online]. Available: \url{https://www.w3.org/TR/prov-dm/}
+\bibitem{provbookr} B.~Lerner, E.~Boose, and F.~Perez, ``Using End-to-End Provenance to Support Reproducibility in R,'' The End-to-End Provenance Project. [Online]. Available: \url{https://github.com/End-to-end-provenance}
+\bibitem{endsley1995} M.~R. Endsley, ``Toward a theory of situation awareness in dynamic systems,'' \emph{Human Factors}, vol.~37, no.~1, pp.~32--64, 1995.
+\bibitem{vicente1992} K.~J. Vicente and J.~Rasmussen, ``Ecological interface design: Theoretical foundations,'' \emph{IEEE Trans. Syst., Man, Cybern.}, vol.~22, no.~4, pp.~589--606, 1992.
+\bibitem{mujoco_docs} E.~Todorov, T.~Erez, and Y.~Tassa, ``MuJoCo: A physics engine for model-based control,'' in \emph{Proc. IEEE/RSJ Int. Conf. Intell. Robots Syst.}, pp.~5026--5033, 2012.
+\bibitem{randino2026} S.~Randino, L.~Schena, N.~Coudou, E.~Garone, and M.~A. Mendez, ``Nonlinear system identification for model-based control of waked wind turbines,'' \emph{Data-Centric Eng.}, vol.~7, p.~e18, 2026.
+\bibitem{wei2026} X.~Wei, C.~Li, Z.~Wang, Z.~Hai, J.~Wang, and L.~Zhang, ``Vision-based measurement of breathing deformation in wind turbine blade fatigue test,'' \emph{J. Imaging}, vol.~12, p.~174, 2026.
+\end{thebibliography}
+\end{document}
