@@ -33,7 +33,7 @@ systems architecture, geometric algebra, numerical conformance, recurrent networ
 \section{Introduction}
 Scientific and engineering workspaces increasingly combine interactive 3D scenes, learned dynamical models, code generators, and benchmark dashboards inside a single browser viewport. A shared mathematical label across these components does not guarantee that each runtime uses the same basis ordering, sign convention, state semantics, or numerical precision. Equally, a visible control panel does not guarantee that edits modify an active simulation, nor does a plotted metric guarantee live computation. These distinctions matter whenever a prototype is used to explore physical-system models, well before any connection to physical equipment is contemplated.
 
-We investigate these boundaries through SensibleGeometry\footnote{\raggedright Source code and validation artifacts: \url{https://github.com/Intelligent-Interfaces/sensiblegeometry}}, an open-source research prototype uniting a Rust and WebAssembly Clifford algebra engine, a browser-based modeling and simulation workspace in TypeScript, an offline PyTorch model, a development Go gateway, and a generator for Flax and JAX programs. Its scenes run on synthetic inputs; the prototype is not presented as a validated physical digital twin or a safety-certified controller. Our central systems question is: \emph{how can the representation, execution boundaries, and evidence of a geometric learning prototype be described and verified across heterogeneous runtimes?}
+We investigate these boundaries through SensibleGeometry\footnote{\raggedright Software: \url{https://github.com/Intelligent-Interfaces/sensiblegeometry}}, an open-source research prototype uniting a Rust and WebAssembly Clifford algebra engine, a browser-based modeling and simulation workspace in TypeScript, an offline PyTorch model, a development Go gateway, and a generator for Flax and JAX programs. Its scenes run on synthetic inputs; the prototype is not presented as a validated physical digital twin or a safety-certified controller. Our central systems question is: \emph{how can the representation, execution boundaries, and evidence of a geometric learning prototype be described and verified across heterogeneous runtimes?}
 
 To answer this question, we organize SensibleGeometry around four transferable concerns: representation, recurrent-state semantics, numerical conformance, and evidence provenance. We trace $\operatorname{Cl}(3,0)$ multivectors across all four runtimes and an Euler-style liquid time-constant (LTC) update across TypeScript, PyTorch, and generated Flax and JAX (with Rust and WebAssembly implementing algebra only), while mapping which browser bindings are active and which remain isolated. We then pair this architecture with three bounded empirical checks: a matched cross-runtime conformance harness against an independent first-principles reference with full-adapter mutation tests, a finite $\mathrm{SO}(3)$ rotation study showing that the current PyTorch node is not rotationally equivariant, and a benchmark metric validity check demonstrating how a trivial zero-output predictor achieves an exact AUC of $1.000$ under target-dependent error scoring. Rather than claiming universal laws from one prototype, this case shows how an inspectable verification thread from mathematical formulation through compiled engines, browser controls, generated code, and benchmark artifacts addresses the digital-thread integration challenge highlighted in recent digital twin reviews~\cite{iranshahi2025}.
 
@@ -302,35 +302,39 @@ Fraction $\le 10^{-5}$ (32 trials) & $0\%$ & $0\%$ \\
 
 This finite characterization establishes clearly that the implemented node is \emph{not} $\mathrm{SO}(3)$-equivariant in general, motivating explicit qualification in UI labels and documentation.
 
-\subsection{Benchmark Metric Validity Check}
-The archived \code{gnc\_bench\_results.json} (v2) predates the updated $\tau_{\mathrm{liq}}$ dynamics; its generating code and use of a separate validation split are not established. We rehabilitated the synthetic benchmark script with collision protection, uniform timestamps ($\Delta t = 0.005$\,s), three disjoint splits per seed (train, validation, test), and exact Mann-Whitney U ROC AUC. Endpoint provenance snapshots were added later (9/9 unit tests passing at commit \code{297f95f}); the diagnostic run below predates these snapshots and records Git metadata and script and dataset-loader hashes instead.
+\subsection{Benchmark Metric Validity and Held-Out Event Evaluation}
+The archived \code{gnc\_bench\_results.json} (v2) predates the updated $\tau_{\mathrm{liq}}$ dynamics; its generating code and split protocol are unknown. Rehabilitating the legacy synthetic script (commit \code{bf5e3b8}, 5 seeds $\times$ 20 epochs) alongside a trivial \code{Zero} predictor exposed a target-leakage flaw: because the legacy event score measured error against a synthetic target embedding the injected step, \code{Zero} achieved exact AUC $1.000$ on all five seeds, identical to \code{CliffordLTC}. A separate matched revision diagnostic (commit \code{27f898f} vs.\ current $\tau_{\mathrm{liq}}$, 5 seeds $\times$ 10 epochs) showed a $+0.0301$ open-loop MSE increase ($1.4973$ to $1.5273$) from stronger decay damping.
 
-Running a 5-seed, 20-epoch CPU diagnostic (\code{seeds=[42..46]}, commit \code{bf5e3b8}, $266.1$\,s wall time) alongside a trivial \code{Zero} predictor exposed a fundamental metric flaw (Table~\ref{tab:bench}). Because the legacy event score computes prediction MSE against a synthetic target that embeds the injected step offset, \code{Zero} achieves an exact AUC of $1.000$ on all five seeds, identical to \code{CliffordLTC}.
+To replace the target-dependent score, after two exploratory pilots we froze the revised observable-sensor forecasting-residual harness at commit \code{44ddc0d} and executed a 5-seed held-out evaluation (fresh seeds \code{1001--1005}, 8 epochs, 15 test sequences/seed, $64.4$\,s CPU wall time, $356.6$\,MiB peak RSS, verified disjoint from pilot seeds \code{42--44} and \code{7123}). Each sequence uses a $1.6$\,s causal burn-in pre-roll followed by a $4.0$\,s scored window ($\Delta t = 0.02$\,s) with uniform-occupancy event placement across nominal, transient-pulse, and sustained-shift classes. Forecasters train label-free on nominal sequences (48 matched optimizer updates for both MLP and CliffordLTC) and predict next-step observable sensors $x_{t+1} \in \mathbb{R}^3$; thresholds are frozen on validation sustained-event samples targeting $80\%$ TPR (Table~\ref{tab:bench}).
 
 \begin{table}[t]
-\caption{Benchmark metric validity check on synthetic sequences (5 seeds $\times$ 20 epochs, CPU, commit \texttt{bf5e3b8})}
+\caption{Held-out observable-sensor event benchmark: mean per-seed test metrics across 5 seeds (\texttt{1001--1005}, 8 epochs, CPU, commit \texttt{44ddc0d})}
 \label{tab:bench}
 \centering
 \scriptsize
-\setlength{\tabcolsep}{2.8pt}
-\begin{tabular}{@{}lcccrr@{}}
+\setlength{\tabcolsep}{2.3pt}
+\begin{tabular}{@{}lcccccc@{}}
 \toprule
-Model & Act.\ (Reg.) & Upd. & Target MSE & Per-seed range & Exact AUC$^\dagger$ \\
+Model & Act.\ (Reg.) & AUC (S/N)$^\dagger$ & AUC (S/T)$^\dagger$ & TPR$^\ddagger$ & N-FAR$^\ddagger$ & T-FAR$^\ddagger$ \\
 \midrule
-MLP & 1,443 & 20 & $1.571$ & $[1.499, 1.670]$ & $0.945$ \\
-CliffordLTC & 16 (112) & 100 & $1.926$ & $[1.888, 1.967]$ & $1.000$ \\
-Zero & 0 & 0 & $2.087$ & $[2.050, 2.124]$ & $1.000$ \\
+Constant & 0 (0) & $0.500$ & $0.500$ & $1.000$ & $1.000$ & $1.000$ \\
+TimeWindow & 0 (0) & $0.568$ & $0.461$ & $0.775$ & $0.732$ & $0.829$ \\
+Persistence & 0 (0) & $0.507$ & $0.310$ & $0.697$ & $0.716$ & $0.927$ \\
+MLP & 115 (115) & $0.589$ & $0.473$ & $0.713$ & $0.605$ & $0.772$ \\
+InputNorm & 0 (0) & $0.699$ & $0.641$ & $0.749$ & $0.484$ & $0.597$ \\
+CliffordLTC & 11 (16) & $0.701$ & $0.632$ & $0.743$ & $0.478$ & $0.610$ \\
 \bottomrule
-\multicolumn{6}{@{}l}{\tiny $^\dagger$AUC compares class~1 (pulse) vs.\ class~2 (step), excludes class~0 (nominal), and uses target-dependent error.}
+\multicolumn{7}{@{}l}{\tiny $^\dagger$Sustained vs.\ Nominal (S/N) and Sustained vs.\ Transient (S/T) exact AUC.}\\
+\multicolumn{7}{@{}l}{\tiny $^\ddagger$TPR, Nominal FAR (N-FAR), and Transient FAR (T-FAR) are time-step fractions.}
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:bench} omits the legacy PID baseline (whose sign-inverted output $+K_p$ against target $-K_p$ produced MSE $5.347$) and omits misleading FAR, TPR, and small-sample ($n=5$) $p$-value columns. Even open-loop Target MSE is diagnostic only: the benchmark reads only node~0 of the 7-node Clifford network (16 active of 112 registered parameters), gives MLP 20 optimizer updates versus 100 for CliffordLTC, uses mismatched validation (2.5\,s) and test (5.0\,s) durations, and omits the wind level from instantaneous inputs (which carry temporal-gradient proxies, though recurrent models may partially infer offsets from transition history or fixed fractional timing). Applying explicit verification contracts thus prevented a target-dependent artifact from being reported as a detection advantage.
+Table~\ref{tab:bench} illustrates why explicit controls matter. The interior clock control (\code{TimeWindow}) averaged $0.568 \pm 0.105$ S/N AUC ($95\%$ CI $[0.478, 0.640]$), lower than in exploratory Pilot~1 ($0.748$), though five held-out seeds do not establish that all timing shortcuts are eliminated. Under matched 48-step training, \code{CliffordLTC} (11 gradient-verified active of 16 registered parameters; S/N AUC $0.701 \pm 0.091$ sample SD) outperforms \code{MLP} ($0.589 \pm 0.092$) and \code{Persistence} ($0.507 \pm 0.034$), yet performs nearly identically to the zero-parameter \code{InputNorm} control ($0.699 \pm 0.092$). All non-constant detectors retain high nominal ($47.8\%$--$73.2\%$) and transient ($59.7\%$--$92.7\%$) false-alarm rates, while \code{Constant} flags $100\%$ of all steps. These synthetic results therefore do not establish a detection advantage over simple input-norm monitoring.
 
 \section{Limitations, Future Work, and Conclusion}
 This study has explicit boundaries: (1)~matched cross-runtime conformance covers a single-node CPU subset rather than multi-layer GPU equivalence; (2)~builder layer edits and the local Training HUD remain decoupled from the active 3D turbine controller; (3)~the PyTorch node is not $\mathrm{SO}(3)$-equivariant, and redesigning it for strict equivariance is separate future work; (4)~automated end-to-end W3C PROV lineage and physical asset connections are not implemented; and (5)~no human-participant study or physical deployment is reported.
 
-Future work includes an observable-input event-detection benchmark with randomized event onsets, nominal-only sequences, nominal false-alarm rates, and matched forecasting baselines (including compact local models alongside optional pretrained foundation forecasters), as well as independent domain studies on bearing prognostics and wind-drivetrain datasets.
+Future work includes extending the observable-sensor event-detection benchmark (longer training horizons, episode-level false-alarm rates per hour, and optional pretrained foundation forecasters), as well as independent domain studies on bearing prognostics and wind-drivetrain datasets.
 
 In conclusion, SensibleGeometry demonstrates how a heterogeneous geometric learning prototype can be assessed transparently across compiled, browser, and machine-learning environments. A shared $\operatorname{Cl}(3,0)$ representation is useful, but trustworthy engineering interpretation depends on explicit state, boundary, numerical-conformance, and evidence contracts that make both verified behaviors and remaining limitations inspectable.
 
