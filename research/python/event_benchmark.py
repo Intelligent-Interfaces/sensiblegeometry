@@ -80,6 +80,63 @@ def assert_disjoint_event_splits(base_seeds: Sequence[int], seqs_per_split: int)
                 seen.add(seq_seed)
 
 
+def assert_disjoint_against_prior_runs(
+    base_seeds: Sequence[int],
+    seqs_per_split: int,
+    prior_run_paths: Sequence[Path] = (),
+    excluded_base_seeds: Sequence[int] = (),
+) -> Dict[str, Any]:
+    """Verify current base seeds and derived sequence seeds do not overlap excluded base seeds or prior run JSONs."""
+    overlap_base = set(base_seeds) & set(excluded_base_seeds)
+    if overlap_base:
+        raise ValueError(f"Base seeds overlap excluded seeds: {sorted(overlap_base)}")
+
+    current_seq_seeds: set[int] = set()
+    for base in base_seeds:
+        for split_name in ("train", "val", "test"):
+            for idx in range(seqs_per_split):
+                current_seq_seeds.add(derive_sequence_seed(split_name, base, idx))
+
+    checked_runs: List[str] = []
+    for p in prior_run_paths:
+        rp = p.resolve()
+        if not rp.exists():
+            raise FileNotFoundError(f"Prior run file not found for seed-disjointness check: {rp}")
+        data = json.loads(rp.read_text(encoding="utf-8"))
+        prior_base_seeds = {int(s) for s in data.get("protocol", {}).get("seeds", [])}
+        overlap_prior_base = set(base_seeds) & prior_base_seeds
+        if overlap_prior_base:
+            raise ValueError(f"Base seeds overlap prior run {rp} base seeds: {sorted(overlap_prior_base)}")
+
+        prior_seeds: set[int] = set()
+        for seed_rec in data.get("per_seed", []):
+            for seq_rec in seed_rec.get("test_sequences", []):
+                if "seed" in seq_rec:
+                    prior_seeds.add(int(seq_rec["seed"]))
+        # Also derive prior train/val/test sequence seeds from prior protocol metadata when present
+        proto = data.get("protocol", {})
+        for pb in prior_base_seeds:
+            for split_name, count_key in (("train", "n_train"), ("val", "n_val"), ("test", "n_test")):
+                cnt = int(proto.get(count_key, 0))
+                for idx in range(cnt):
+                    prior_seeds.add(derive_sequence_seed(split_name, pb, idx))
+
+        overlap_seq = current_seq_seeds & prior_seeds
+        if overlap_seq:
+            raise ValueError(f"Derived sequence seeds collide with prior run {rp}: {len(overlap_seq)} overlaps")
+        checked_runs.append(str(rp))
+
+    has_constraints = bool(excluded_base_seeds or checked_runs)
+    return {
+        "excluded_base_seeds": [int(x) for x in excluded_base_seeds],
+        "checked_prior_runs": checked_runs,
+        "disjoint_verified": True if has_constraints else None,
+        "scope_note": "Checked against excluded base seeds and prior run base + derived train/val/test + saved test seeds"
+        if has_constraints
+        else "No prior runs or excluded seeds supplied",
+    }
+
+
 def generate_observable_sequence(
     seed: int,
     seq_type: str,
@@ -456,7 +513,13 @@ def compute_detection_delay(
         meta = seqs[idx]["event_meta"]
         dt = float(seqs[idx]["dt"])
         scored_onset = int(meta["scored_onset_idx"] if meta.get("scored_onset_idx") is not None else meta["onset_idx"])
-        true_onset = int(meta["true_onset_idx"] if meta.get("true_onset_idx") is not None else scored_onset)
+        if meta.get("true_onset_idx") is not None:
+            true_onset: Optional[int] = int(meta["true_onset_idx"])
+        else:
+            raw_lbls = seqs[idx].get("labels")
+            lbls = np.asarray(raw_lbls, dtype=np.int64) if raw_lbls is not None else None
+            sus_pos = np.where(lbls == LABEL_SUSTAINED)[0] if lbls is not None else np.array([], dtype=np.int64)
+            true_onset = int(sus_pos[0]) if len(sus_pos) > 0 else None
         end = int(meta["end_idx"])
 
         pre_above: Optional[bool] = None
@@ -480,9 +543,10 @@ def compute_detection_delay(
         else:
             first_hit_idx = scored_onset + int(hits[0])
             d_scored = float(first_hit_idx - scored_onset) * dt
-            d_true = float(first_hit_idx - true_onset) * dt
+            d_true: Optional[float] = float(first_hit_idx - true_onset) * dt if true_onset is not None else None
             delays_scored_sec.append(d_scored)
-            delays_true_sec.append(d_true)
+            if d_true is not None:
+                delays_true_sec.append(d_true)
             per_seq_delays.append({
                 "seq_index": idx,
                 "true_onset_idx": true_onset,
@@ -527,9 +591,14 @@ def evaluate_scores_against_labels(
     threshold: Optional[float],
 ) -> Dict[str, Any]:
     """Evaluate thresholded TPR/FAR, explicit-pair ROC AUCs, and online detection delay."""
-    eval_start_idx = int(seqs[0]["event_meta"].get("eval_start_idx", 0)) if seqs else 0
-    all_scores = np.concatenate([sc[eval_start_idx:] for sc in seq_scores], axis=0)
-    all_labels = np.concatenate([s["labels"][eval_start_idx:] for s in seqs], axis=0)
+    all_scores = np.concatenate(
+        [sc[int(s["event_meta"].get("eval_start_idx", 0)):] for sc, s in zip(seq_scores, seqs)],
+        axis=0,
+    )
+    all_labels = np.concatenate(
+        [s["labels"][int(s["event_meta"].get("eval_start_idx", 0)):] for s in seqs],
+        axis=0,
+    )
 
     pos_mask = all_labels == LABEL_SUSTAINED
     nom_mask = all_labels == LABEL_NOMINAL
@@ -612,6 +681,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--duration", type=float, default=4.0)
     parser.add_argument("--dt", type=float, default=0.02)
     parser.add_argument("--target-tpr", type=float, default=0.80)
+    parser.add_argument("--exclude-runs", type=Path, nargs="*", default=[])
+    parser.add_argument("--exclude-seeds", type=int, nargs="*", default=[])
     parser.add_argument("--output", type=Path, default=None)
     parser.add_argument("--overwrite", action="store_true")
     return parser.parse_args()
@@ -620,6 +691,12 @@ def parse_args() -> argparse.Namespace:
 def main() -> int:
     args = parse_args()
     assert_disjoint_event_splits(args.seeds, max(args.n_train, args.n_val, args.n_test))
+    cross_run_check = assert_disjoint_against_prior_runs(
+        args.seeds,
+        max(args.n_train, args.n_val, args.n_test),
+        prior_run_paths=args.exclude_runs,
+        excluded_base_seeds=args.exclude_seeds,
+    )
 
     if args.output is not None:
         out_path = args.output.resolve()
@@ -699,12 +776,17 @@ def main() -> int:
         }
 
         seed_models: Dict[str, Any] = {}
-        val_eval_start = int(splits["val"][0]["event_meta"].get("eval_start_idx", 0))
-        val_labels_all = np.concatenate([seq["labels"][val_eval_start:] for seq in splits["val"]], axis=0)
+        val_labels_all = np.concatenate(
+            [seq["labels"][int(seq["event_meta"].get("eval_start_idx", 0)):] for seq in splits["val"]],
+            axis=0,
+        )
         per_model_test_scores: Dict[str, List[np.ndarray]] = {}
         for name in model_names:
             val_scores_list = [score_sequence_for_model(name, models[name], obs, dt=args.dt) for obs in val_std]
-            val_scores_all = np.concatenate([sc[val_eval_start:] for sc in val_scores_list], axis=0)
+            val_scores_all = np.concatenate(
+                [sc[int(seq["event_meta"].get("eval_start_idx", 0)):] for sc, seq in zip(val_scores_list, splits["val"])],
+                axis=0,
+            )
             thr = calibrate_threshold(val_scores_all, val_labels_all, target_tpr=args.target_tpr)
             test_scores_list = [score_sequence_for_model(name, models[name], obs, dt=args.dt) for obs in test_std]
             per_model_test_scores[name] = test_scores_list
@@ -776,6 +858,7 @@ def main() -> int:
             "duration_sec": args.duration,
             "dt": args.dt,
             "target_val_tpr": args.target_tpr,
+            "cross_run_seed_check": cross_run_check,
             "total_wall_seconds": round(time.perf_counter() - t0, 3),
             "peak_rss_mb": get_peak_rss_mb(),
         },

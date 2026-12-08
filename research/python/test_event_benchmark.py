@@ -212,6 +212,17 @@ class TestEventBenchmarkGate(unittest.TestCase):
         self.assertAlmostEqual(res["median_detection_delay_sec"], 0.05, places=6)
         self.assertAlmostEqual(res["median_delay_from_true_onset_sec"], 0.2, places=6)
         self.assertAlmostEqual(res["pre_onset_above_threshold_rate"], 1.0, places=6)
+        # Mixed eval_start_idx (4 and 0): 4 sustained scored steps total, 3 >= 0.5 -> TPR = 0.75
+        self.assertAlmostEqual(res["sustained_tpr"], 0.75, places=6)
+
+        # Missing true_onset_idx with JSON-like Python list labels must recover from labels
+        seq_legacy = {
+            "dt": 0.1,
+            "labels": seq_burn_in["labels"].tolist(),
+            "event_meta": {k: v for k, v in seq_burn_in["event_meta"].items() if k != "true_onset_idx"},
+        }
+        res_legacy = evaluate_scores_against_labels([scores[0]], [seq_legacy], threshold=0.5)
+        self.assertAlmostEqual(res_legacy["per_sequence_delays"][0]["delay_from_true_onset_sec"], 0.4, places=6)
 
     def test_single_seed_uncertainty_is_none(self) -> None:
         s1 = summarize_metric([0.75])
