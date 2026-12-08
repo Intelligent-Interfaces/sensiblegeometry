@@ -8,8 +8,10 @@ leakage), single-seed uncertainty handling, and historical artifact protection.
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -26,10 +28,12 @@ from research.python.event_benchmark import (
     LABEL_SUSTAINED,
     LABEL_TRANSIENT,
     MLPForecaster,
+    assert_disjoint_against_prior_runs,
     assert_disjoint_event_splits,
     build_split_sequences,
     calibrate_threshold,
     count_active_params_via_grad,
+    derive_sequence_seed,
     evaluate_scores_against_labels,
     score_sequence_for_model,
     summarize_metric,
@@ -223,6 +227,70 @@ class TestEventBenchmarkGate(unittest.TestCase):
         }
         res_legacy = evaluate_scores_against_labels([scores[0]], [seq_legacy], threshold=0.5)
         self.assertAlmostEqual(res_legacy["per_sequence_delays"][0]["delay_from_true_onset_sec"], 0.4, places=6)
+
+    def test_cross_run_seed_disjointness_checks(self) -> None:
+        # 1. No constraints -> both flags are None
+        res_none = assert_disjoint_against_prior_runs([1001], 9)
+        self.assertIsNone(res_none["excluded_base_seeds_verified"])
+        self.assertIsNone(res_none["prior_runs_verified"])
+
+        # 2. Excluded base seeds only -> excluded_base_seeds_verified is True, prior_runs_verified is None
+        res_excl = assert_disjoint_against_prior_runs([1001], 9, excluded_base_seeds=[42, 7123])
+        self.assertIs(res_excl["excluded_base_seeds_verified"], True)
+        self.assertIsNone(res_excl["prior_runs_verified"])
+
+        # 3. Excluded base seed overlap -> ValueError
+        with self.assertRaises(ValueError):
+            assert_disjoint_against_prior_runs([42, 1001], 9, excluded_base_seeds=[42, 7123])
+
+        with tempfile.TemporaryDirectory() as td:
+            bad_path = Path(td) / "bad.json"
+            bad_path.write_text(json.dumps({"artifact": "other"}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                assert_disjoint_against_prior_runs([1001], 9, prior_run_paths=[bad_path])
+
+            incomplete_prior = Path(td) / "incomplete.json"
+            incomplete_prior.write_text(
+                json.dumps({
+                    "artifact": "gnc-bench-expansion-s3-observable-event-benchmark",
+                    "protocol": {"seeds": [42], "n_test": 9},
+                    "per_seed": [{"base_seed": 42, "test_sequences": [{"seed": 12345}]}],
+                }),
+                encoding="utf-8",
+            )
+            with self.assertRaises(ValueError):
+                assert_disjoint_against_prior_runs([1001], 9, prior_run_paths=[incomplete_prior])
+
+            truncated_prior = Path(td) / "truncated.json"
+            truncated_prior.write_text(
+                json.dumps({
+                    "artifact": "gnc-bench-expansion-s3-observable-event-benchmark",
+                    "protocol": {"seeds": [42], "n_train": 6, "n_val": 9, "n_test": 9},
+                    "per_seed": [{"base_seed": 42, "test_sequences": [{"seed": 12345}]}],
+                }),
+                encoding="utf-8",
+            )
+            with self.assertRaises(ValueError):
+                assert_disjoint_against_prior_runs([1001], 9, prior_run_paths=[truncated_prior])
+
+            valid_prior = Path(td) / "prior.json"
+            valid_prior.write_text(
+                json.dumps({
+                    "artifact": "gnc-bench-expansion-s3-observable-event-benchmark",
+                    "protocol": {"seeds": [42], "n_train": 6, "n_val": 3, "n_test": 3},
+                    "per_seed": [{
+                        "base_seed": 42,
+                        "test_sequences": [{"seed": derive_sequence_seed("test", 42, i)} for i in range(3)],
+                    }],
+                }),
+                encoding="utf-8",
+            )
+            with self.assertRaises(ValueError):
+                assert_disjoint_against_prior_runs([42], 9, prior_run_paths=[valid_prior])
+
+            res_ok = assert_disjoint_against_prior_runs([1001], 9, prior_run_paths=[valid_prior], excluded_base_seeds=[7123])
+            self.assertIs(res_ok["excluded_base_seeds_verified"], True)
+            self.assertIs(res_ok["prior_runs_verified"], True)
 
     def test_single_seed_uncertainty_is_none(self) -> None:
         s1 = summarize_metric([0.75])

@@ -80,13 +80,19 @@ def assert_disjoint_event_splits(base_seeds: Sequence[int], seqs_per_split: int)
                 seen.add(seq_seed)
 
 
+def _derive_v1_sequence_seed(split_name: str, base_seed: int, seq_idx: int) -> int:
+    """Legacy Pilot 1 32-bit seed derivation for cross-run disjointness checks."""
+    digest = hashlib.sha256(f"gnc-event-v1:{split_name}:{base_seed}:{seq_idx}".encode("utf-8")).digest()
+    return int.from_bytes(digest[:4], "big")
+
+
 def assert_disjoint_against_prior_runs(
     base_seeds: Sequence[int],
     seqs_per_split: int,
     prior_run_paths: Sequence[Path] = (),
     excluded_base_seeds: Sequence[int] = (),
 ) -> Dict[str, Any]:
-    """Verify current base seeds and derived sequence seeds do not overlap excluded base seeds or prior run JSONs."""
+    """Verify current base seeds and derived sequence seeds do not overlap excluded base seeds or validated prior run JSONs."""
     overlap_base = set(base_seeds) & set(excluded_base_seeds)
     if overlap_base:
         raise ValueError(f"Base seeds overlap excluded seeds: {sorted(overlap_base)}")
@@ -103,37 +109,58 @@ def assert_disjoint_against_prior_runs(
         if not rp.exists():
             raise FileNotFoundError(f"Prior run file not found for seed-disjointness check: {rp}")
         data = json.loads(rp.read_text(encoding="utf-8"))
-        prior_base_seeds = {int(s) for s in data.get("protocol", {}).get("seeds", [])}
+        if data.get("artifact") != "gnc-bench-expansion-s3-observable-event-benchmark":
+            raise ValueError(f"Incompatible prior run artifact (unexpected artifact type): {rp}")
+        proto = data.get("protocol", {})
+        raw_prior_bases = proto.get("seeds")
+        if not isinstance(raw_prior_bases, list) or not raw_prior_bases:
+            raise ValueError(f"Incomplete prior run artifact (missing protocol.seeds): {rp}")
+        prior_base_seeds = {int(s) for s in raw_prior_bases}
         overlap_prior_base = set(base_seeds) & prior_base_seeds
         if overlap_prior_base:
             raise ValueError(f"Base seeds overlap prior run {rp} base seeds: {sorted(overlap_prior_base)}")
 
+        for count_key in ("n_train", "n_val", "n_test"):
+            if count_key not in proto or not isinstance(proto[count_key], int) or proto[count_key] <= 0:
+                raise ValueError(f"Incomplete prior run artifact (missing or invalid protocol.{count_key}): {rp}")
+        n_train_p, n_val_p, n_test_p = int(proto["n_train"]), int(proto["n_val"]), int(proto["n_test"])
+
+        per_seed_list = data.get("per_seed")
+        if not isinstance(per_seed_list, list):
+            raise ValueError(f"Incomplete prior run artifact (missing per_seed list): {rp}")
+        per_seed_by_base = {int(rec["base_seed"]): rec for rec in per_seed_list if isinstance(rec, dict) and "base_seed" in rec}
+        if set(per_seed_by_base.keys()) != prior_base_seeds:
+            raise ValueError(f"Truncated or mismatched prior run artifact (per_seed bases != protocol.seeds): {rp}")
+
         prior_seeds: set[int] = set()
-        for seed_rec in data.get("per_seed", []):
-            for seq_rec in seed_rec.get("test_sequences", []):
-                if "seed" in seq_rec:
-                    prior_seeds.add(int(seq_rec["seed"]))
-        # Also derive prior train/val/test sequence seeds from prior protocol metadata when present
-        proto = data.get("protocol", {})
         for pb in prior_base_seeds:
-            for split_name, count_key in (("train", "n_train"), ("val", "n_val"), ("test", "n_test")):
-                cnt = int(proto.get(count_key, 0))
+            seqs = per_seed_by_base[pb].get("test_sequences")
+            if not isinstance(seqs, list) or len(seqs) != n_test_p or any("seed" not in s for s in seqs):
+                raise ValueError(f"Truncated prior run artifact (base_seed {pb} test_sequences != n_test): {rp}")
+            saved_test_seeds = [int(s["seed"]) for s in seqs]
+            expected_v1 = [_derive_v1_sequence_seed("test", pb, i) for i in range(n_test_p)]
+            expected_v2 = [derive_sequence_seed("test", pb, i) for i in range(n_test_p)]
+            if saved_test_seeds == expected_v1:
+                deriv_fn = _derive_v1_sequence_seed
+            elif saved_test_seeds == expected_v2:
+                deriv_fn = derive_sequence_seed
+            else:
+                raise ValueError(f"Unrecognized or inconsistent test seed derivation in prior run {rp} (base_seed {pb})")
+            prior_seeds.update(saved_test_seeds)
+            for split_name, cnt in (("train", n_train_p), ("val", n_val_p), ("test", n_test_p)):
                 for idx in range(cnt):
-                    prior_seeds.add(derive_sequence_seed(split_name, pb, idx))
+                    prior_seeds.add(deriv_fn(split_name, pb, idx))
 
         overlap_seq = current_seq_seeds & prior_seeds
         if overlap_seq:
             raise ValueError(f"Derived sequence seeds collide with prior run {rp}: {len(overlap_seq)} overlaps")
         checked_runs.append(str(rp))
 
-    has_constraints = bool(excluded_base_seeds or checked_runs)
     return {
         "excluded_base_seeds": [int(x) for x in excluded_base_seeds],
+        "excluded_base_seeds_verified": True if excluded_base_seeds else None,
         "checked_prior_runs": checked_runs,
-        "disjoint_verified": True if has_constraints else None,
-        "scope_note": "Checked against excluded base seeds and prior run base + derived train/val/test + saved test seeds"
-        if has_constraints
-        else "No prior runs or excluded seeds supplied",
+        "prior_runs_verified": True if checked_runs else None,
     }
 
 
