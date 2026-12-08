@@ -136,11 +136,10 @@ def compare_endpoint_provenance(pre: Dict[str, Any], post: Dict[str, Any]) -> Op
         or post_git.get("dirty_files") is None
     ):
         return None
+    sha_keys = {k for k in pre if k.endswith("_sha256")} | {k for k in post if k.endswith("_sha256")}
     return bool(
         pre_git == post_git
-        and pre.get("script_sha256") == post.get("script_sha256")
-        and pre.get("dataset_loader_sha256") == post.get("dataset_loader_sha256")
-        and pre.get("clifford_ltc_sha256") == post.get("clifford_ltc_sha256")
+        and all(pre.get(k) == post.get(k) for k in sha_keys)
     )
 
 
