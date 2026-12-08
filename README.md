@@ -14,11 +14,11 @@
 </div>
 <!-- rumdl-enable MD033 MD041 -->
 
-**SensibleGeometry** is an open-source research prototype for interactive spatial computing and geometric neural control. It combines a 3D Clifford Geometric Algebra $\mathcal{C}\ell(3,0)$ core (Rust/WebAssembly and TypeScript), a Svelte 5 + Three.js 3D workspace, a development Go WebSocket-to-gRPC gateway, and offline PyTorch Clifford Liquid Time-Constant (LTC) scripts.
+**SensibleGeometry** is an open-source software research system for interactive spatial computing and geometric neural control. It combines a 3D Clifford Geometric Algebra $\mathcal{C}\ell(3,0)$ core (Rust/WebAssembly and TypeScript), a Svelte 5 + Three.js 3D workspace, a development Go WebSocket-to-gRPC gateway, offline PyTorch Clifford Liquid Time-Constant (LTC) models, and an editable code generator targeting JAX (Flax) and VHDL.
 
 The name emphasizes sensible design and decision-making; it was inspired in part by the [MIT Senseable City Lab](https://senseable.mit.edu/).
 
-> **Scope & Maturity Note:** SensibleGeometry is an early-stage simulated prototype, not a deployed industrial digital twin or safety-certified controller. Simulated wind fields, procedural audio feedback, and browser training loops operate on synthetic inputs; behavioral VHDL export (`VHDLExporter.ts`) emits `real`-type entities awaiting fixed-point synthesis, and the Go `/ws` WebSocket endpoint is unauthenticated and intended for local development only.
+> **Scope and Maturity Note:** SensibleGeometry is a simulated research system, not a deployed industrial digital twin or safety-certified controller. Simulated wind fields, procedural audio feedback, and browser training loops operate on synthetic inputs; the current PyTorch LTC node is **not** $\mathrm{SO}(3)$-equivariant; behavioral VHDL export (`VHDLExporter.ts`) emits `real`-type entities awaiting fixed-point synthesis; and the Go `/ws` WebSocket endpoint is unauthenticated and intended for local development only.
 
 ---
 
@@ -60,7 +60,7 @@ Both the TypeScript (`CliffordLTCNode.forward`) and PyTorch (`PyTorchCliffordLTC
 \mathbf{x}_{k+1} = \mathbf{x}_k + \Delta t \left(-\frac{1}{\tau_{\mathrm{liq}}}\,\mathbf{x}_k + f_k\right), \quad f_k = \sigma\!\left(\mathbf{b} + \sum_i \mathbf{w}_i \mathbf{I}_i + 0.5\,\mathbf{x}_k\right) - 0.5
 ```
 
-Conformance tests in both TypeScript (`vitest`) and Python (`research/python/clifford_ltc.py`) verify this update and cross-validate the PyTorch matrix product against an independent componentwise $\mathcal{C}\ell(3,0)$ reference.
+Conformance tests in TypeScript (`vitest`) and Python (`research/python/cross_runtime_conformance.py`) verify all 64 basis-blade products and mixed-grade algebra across Rust/WASM, TypeScript, PyTorch, and generated JAX, and verify multi-step single-node LTC rollouts across TypeScript, PyTorch, and generated JAX against an independent `float64` reference.
 
 ---
 
@@ -131,10 +131,13 @@ next_states = model(inputs, states, dt=0.016)
 print(f"Output multivector state shape: {next_states.shape}")
 ```
 
-Run the Python cross-validation and `liquid_tau` conformance self-test:
+Run the Python self-test, cross-runtime conformance, $\mathrm{SO}(3)$ rotation characterization, and 20 benchmark protocol/metric gate tests:
 
 ```bash
 python3 research/python/clifford_ltc.py
+python3 research/python/cross_runtime_conformance.py
+python3 research/python/rotation_characterization.py
+python3 -m unittest research/python/test_gnc_bench_v3.py research/python/test_event_benchmark.py
 ```
 
 ### 4. Development Backend Gateway (`backend/`)
@@ -151,18 +154,24 @@ go run .
 
 ---
 
-## Historical Offline Research Benchmarks (`research/results/gnc_bench_results.json`)
+## Validation and Reproducibility (Paper 5)
 
-The archived `research/results/gnc_bench_results.json` artifact records a **historical** 10-seed `GNC-Bench v2` run (50 epochs/seed on synthetic turbulence trajectories) captured **prior** to the `liquid_tau` update in `clifford_ltc.py` and prior to the current `research/python/benchmark_suite.py` (`v3`, 100-epoch) configuration. It is shown here as historical reference only (separate from the browser UI's illustrative static tables) and must be regenerated before attributing results to the updated `liquid_tau` dynamics:
+See [manuscript-003.pdf](research/paper5-sensiblegeometry-architecture/manuscript-003.pdf) and the interactive walkthrough notebook [primer-and-paper-checks.ipynb](research/paper5-sensiblegeometry-architecture/notebooks/primer-and-paper-checks.ipynb) for the full architecture and verification record:
 
-| Model | Params | Tracking MSE (mean ± std) | FAR @ 90% TPR |
-|---|---:|---:|---:|
-| **PID** | 14 | `2.046 ± 0.040` | `0.00%` |
-| **MLP** | 1,443 | `0.916 ± 0.071` | `33.50%` |
-| **NeuralODE** | 1,443 | `1.875 ± 0.820` | `0.33%` |
-| **CliffordLTC** | **112** | **`1.510 ± 0.091`** | **`11.50%`** |
+- **Cross-runtime conformance (`cda0843`, CPU):** All 64 basis products and 4 mixed-grade cases pass across Rust/WASM (`f64`, max residual `0.0`), TypeScript (`f64`, `2.22e-16`), PyTorch (`f32`, `2.86e-7`), and generated JAX (`f32`, `7.63e-7`). Multi-step single-node LTC rollouts pass across TypeScript (`5.55e-17`), PyTorch (`5.62e-8`), and generated JAX (`6.73e-8`), with deliberate parameter mutations detected (`9.70e-4`).
+- **Finite $\mathrm{SO}(3)$ rotation study (`bfe441f`, CPU `f32`):** Across 32 seeded random $\mathrm{SO}(3)$ trials, `PyTorchCliffordLTCNode` shows median max-abs error `0.0376` (fixed parameters) and `0.0075` (transformed parameters), confirming the current node is **not** $\mathrm{SO}(3)$-equivariant.
+- **Held-out observable-sensor event benchmark (`44ddc0d`, 5 fresh seeds `1001–1005`, 8 epochs, 48 matched optimizer updates):**
 
-These offline results evaluate synthetic benchmark sequences only and do not establish physical turbine or UAV field performance.
+| Model | Active (Reg.) Params | Sustained vs. Nominal AUC | Sustained vs. Transient AUC | Sustained TPR | Nominal FAR | Transient FAR |
+|---|---:|---:|---:|---:|---:|---:|
+| `Constant` | `0 (0)` | `0.500` | `0.500` | `1.000` | `1.000` | `1.000` |
+| `TimeWindow` | `0 (0)` | `0.568` | `0.461` | `0.775` | `0.732` | `0.829` |
+| `Persistence` | `0 (0)` | `0.507` | `0.310` | `0.697` | `0.716` | `0.927` |
+| `MLP` | `115 (115)` | `0.589` | `0.473` | `0.713` | `0.605` | `0.772` |
+| `InputNorm` | `0 (0)` | `0.699` | `0.641` | `0.749` | `0.484` | `0.597` |
+| `CliffordLTC` | `11 (16)` | `0.701` | `0.632` | `0.743` | `0.478` | `0.610` |
+
+These synthetic results evaluate offline observable-sensor sequences only and do not establish a detection advantage over simple input-norm monitoring or physical turbine/UAV field performance. The earlier `research/results/gnc_bench_results.json` (`v2`) file is preserved untouched as an unreproducible historical artifact (see [s1_historical_v2_provenance.md](research/results/paper5-architecture-validation/gnc_bench_expansion/s1_historical_v2_provenance.md)).
 
 ---
 
