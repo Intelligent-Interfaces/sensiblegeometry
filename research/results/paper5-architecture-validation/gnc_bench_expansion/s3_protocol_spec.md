@@ -26,13 +26,13 @@
 
 ## 3. Observable Inputs and Sequence Generator
 - **Observable sensor vector:** $x_t = [\text{pos\_err}_t,\; \text{vel\_err}_t,\; \text{wind\_obs}_t] \in \mathbb{R}^3$. No oracle target or event label is ever passed to any model.
-- **Time grid:** Identical across train, validation, and test splits (`duration_sec = 4.0`, `dt = 0.02`, $T = 200$ steps) to eliminate duration-mismatch artifacts.
-- **Randomized event distributions (no fixed clock schedule, deliberate class overlap):**
+- **Time grid (v2 pilot revision):** Identical across train, validation, and test splits: `1.6 s` causal burn-in pre-roll followed by a `4.0 s` scored evaluation window (`dt = 0.02`, 280 total steps, 200 scored steps).
+- **Uniform-occupancy event placement (v2 pilot revision):**
   - **Ambient dynamics:** Coupled damped oscillator (`pos_err`, `vel_err`) driven by AR(1) ambient wind turbulence ($\phi = 0.92$, $\sigma_w = 0.35$) plus independent per-channel Gaussian sensor noise ($\sigma_{\text{pos}} = 0.15$, $\sigma_{\text{vel}} = 0.20$, $\sigma_{\text{wind}} = 0.25$).
   - **Nominal-only sequences:** Ambient dynamics only (`label = 0` for all $t$).
-  - **Transient-pulse sequences:** 1 short pulse per sequence with $t_0 \sim \text{Uniform}(0.6, 3.2)\,\text{s}$, duration $d \sim \text{Uniform}(0.06, 0.20)\,\text{s}$ (3–10 steps), magnitude $m \sim \text{Uniform}(0.8, 2.2)$ with random sign (`label = 1` during pulse).
-  - **Sustained-shift sequences:** 1 sustained shift per sequence with $t_0 \sim \text{Uniform}(0.6, 2.4)\,\text{s}$, duration $d \sim \text{Uniform}(0.80, 1.40)\,\text{s}$ (40–70 steps), magnitude $m \sim \text{Uniform}(0.7, 2.0)$ with random sign (`label = 2` during shift).
-  - Because transient and sustained magnitudes overlap ($[0.8, 2.2]$ vs. $[0.7, 2.0]$) and onset times are randomized, neither a clock shortcut nor a single-step magnitude threshold can trivially separate the classes.
+  - **Transient-pulse sequences:** 1 short pulse with duration $d \sim \text{Uniform}(0.06, 0.20)\,\text{s}$, magnitude $m \sim \text{Uniform}(0.8, 2.2)$ (random sign), and onset drawn uniformly over `[\text{burn\_in} - d, \text{burn\_in} + 4.0\,\text{s})` so marginal occupancy is uniform across the scored window (`label = 1`).
+  - **Sustained-shift sequences:** 1 sustained shift with duration $d \sim \text{Uniform}(0.80, 1.40)\,\text{s}$, magnitude $m \sim \text{Uniform}(0.7, 2.0)$ (random sign), and onset drawn uniformly over `[\text{burn\_in} - d, \text{burn\_in} + 4.0\,\text{s})` so marginal occupancy is uniform across the scored window (`label = 2`).
+  - `TimeWindowControl` is retained to empirically verify that the interior-window clock shortcut is eliminated.
 
 ---
 
@@ -61,4 +61,4 @@ All models consume the exact same causal observable stream $x_t$ (standardized u
 - **Online detection delay (on sustained-shift sequences):**
   - First step $t \ge t_{\text{onset}}$ inside the sustained window where $\bar{s}_t \ge \tau_{\text{val}}$.
   - Report `missed_event_rate` (fraction of sustained-shift sequences never detected during the event) and `median_detection_delay_sec` over detected events (`null` if zero events detected).
-- **Uncertainty & seed hygiene:** Retain per-sequence scores, labels, event metadata, peak RSS memory (`peak_rss_mb`), and per-seed metrics; summarize across independent seeds with `ddof=1` std and seeded bootstrap 95% CI, returning `null` whenever $n < 2$. Sequence seeds are derived via `SHA-256("gnc-event-v1:<split>:<base_seed>:<idx>")` to prevent cross-split or cross-run overlap. Seeds `42, 43, 44` (pilot) and `7123` (smoke test) are excluded from any final evaluation.
+- **Uncertainty & seed hygiene:** Retain per-sequence scores, labels, event metadata, peak RSS memory (`peak_rss_mb`), and per-seed metrics; summarize across independent seeds with `ddof=1` std and seeded bootstrap 95% CI, returning `null` whenever $n < 2$. Sequence seeds are derived as 128-bit integers via `SHA-256("gnc-event-v2:<split>:<base_seed>:<idx>")` and verified disjoint against prior runs. Seeds `42, 43, 44` (pilot) and `7123` (smoke test) are excluded from any final evaluation.

@@ -169,6 +169,50 @@ class TestEventBenchmarkGate(unittest.TestCase):
         self.assertEqual(mlp_reg, 115)
         self.assertEqual(mlp_active, 115)
 
+    def test_burn_in_onset_delays_and_pre_onset_flag(self) -> None:
+        # Sequence 0: event started during burn-in (true_onset=1, scored_onset=4); score already >= 0.5 at idx 3
+        seq_burn_in = {
+            "dt": 0.1,
+            "labels": np.array([LABEL_NOMINAL, LABEL_SUSTAINED, LABEL_SUSTAINED, LABEL_SUSTAINED, LABEL_SUSTAINED, LABEL_SUSTAINED]),
+            "event_meta": {
+                "seq_type": "sustained",
+                "eval_start_idx": 4,
+                "true_onset_idx": 1,
+                "scored_onset_idx": 4,
+                "onset_idx": 4,
+                "end_idx": 6,
+            },
+        }
+        # Sequence 1: scored_onset=0 (no preceding score -> pre_onset_above_threshold must be None)
+        seq_no_prev = {
+            "dt": 0.1,
+            "labels": np.array([LABEL_SUSTAINED, LABEL_SUSTAINED, LABEL_NOMINAL]),
+            "event_meta": {
+                "seq_type": "sustained",
+                "eval_start_idx": 0,
+                "true_onset_idx": 0,
+                "scored_onset_idx": 0,
+                "onset_idx": 0,
+                "end_idx": 2,
+            },
+        }
+        scores = [
+            np.array([0.1, 0.2, 0.3, 0.6, 0.4, 0.7]),  # first hit in scored window [4:6] is idx 5 -> 0.1s from scored, 0.4s from true
+            np.array([0.6, 0.7, 0.1]),                 # first hit at idx 0 -> 0.0s from both, no preceding score
+        ]
+        res = evaluate_scores_against_labels(scores, [seq_burn_in, seq_no_prev], threshold=0.5)
+        self.assertEqual(len(res["per_sequence_delays"]), 2)
+        d0, d1 = res["per_sequence_delays"]
+        self.assertAlmostEqual(d0["delay_from_scored_onset_sec"], 0.1, places=6)
+        self.assertAlmostEqual(d0["delay_from_true_onset_sec"], 0.4, places=6)
+        self.assertIs(d0["pre_onset_above_threshold"], True)
+        self.assertAlmostEqual(d1["delay_from_scored_onset_sec"], 0.0, places=6)
+        self.assertAlmostEqual(d1["delay_from_true_onset_sec"], 0.0, places=6)
+        self.assertIsNone(d1["pre_onset_above_threshold"])
+        self.assertAlmostEqual(res["median_detection_delay_sec"], 0.05, places=6)
+        self.assertAlmostEqual(res["median_delay_from_true_onset_sec"], 0.2, places=6)
+        self.assertAlmostEqual(res["pre_onset_above_threshold_rate"], 1.0, places=6)
+
     def test_single_seed_uncertainty_is_none(self) -> None:
         s1 = summarize_metric([0.75])
         self.assertEqual(s1["n"], 1)

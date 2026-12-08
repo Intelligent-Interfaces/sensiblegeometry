@@ -55,9 +55,9 @@ LABEL_SUSTAINED = 2
 
 
 def derive_sequence_seed(split_name: str, base_seed: int, seq_idx: int) -> int:
-    """Collision-resistant deterministic 32-bit seed keyed by (split_name, base_seed, seq_idx)."""
-    digest = hashlib.sha256(f"gnc-event-v1:{split_name}:{base_seed}:{seq_idx}".encode("utf-8")).digest()
-    return int.from_bytes(digest[:4], "big")
+    """Deterministic 128-bit seed keyed by (split_name, base_seed, seq_idx) for np.random.default_rng."""
+    digest = hashlib.sha256(f"gnc-event-v2:{split_name}:{base_seed}:{seq_idx}".encode("utf-8")).digest()
+    return int.from_bytes(digest[:16], "big")
 
 
 def get_peak_rss_mb() -> float:
@@ -85,21 +85,23 @@ def generate_observable_sequence(
     seq_type: str,
     duration_sec: float = 4.0,
     dt: float = 0.02,
+    burn_in_sec: float = 1.6,
 ) -> Dict[str, Any]:
     """
-    Generate one independent observable-sensor sequence with randomized event
-    timing, duration, and magnitude.
+    Generate one independent observable-sensor sequence with a pre-roll burn-in
+    window (`burn_in_sec`) and scored evaluation window (`duration_sec`).
 
-    seq_type in {"nominal", "transient", "sustained"}:
-      - nominal:   AR(1) ambient wind + observation noise, label=0 everywhere.
-      - transient: 1 short pulse (0.06..0.20s, mag 0.8..2.2, random sign), label=1.
-      - sustained: 1 sustained shift (0.80..1.40s, mag 0.7..2.0, random sign), label=2.
+    Event onsets are drawn uniformly over `[burn_in_sec - dur_sec, burn_in_sec + duration_sec)`
+    so marginal event occupancy is uniform across the entire scored window
+    `[eval_start_idx, n_steps)` (mitigating interior-window clock shortcuts).
     """
     if seq_type not in {"nominal", "transient", "sustained"}:
         raise ValueError(f"Unsupported seq_type: {seq_type}")
 
     rng = np.random.default_rng(seed)
-    n_steps = int(round(duration_sec / dt))
+    eval_start_idx = int(round(burn_in_sec / dt))
+    eval_steps = int(round(duration_sec / dt))
+    n_steps = eval_start_idx + eval_steps
     t = np.arange(n_steps, dtype=np.float64) * dt
 
     # Ambient AR(1) wind turbulence
@@ -110,26 +112,50 @@ def generate_observable_sequence(
         wind_true[k] = phi * wind_true[k - 1] + rng.normal(0.0, sigma_w)
 
     labels = np.full(n_steps, LABEL_NOMINAL, dtype=np.int64)
-    event_meta: Dict[str, Any] = {"seq_type": seq_type, "onset_idx": None, "end_idx": None, "magnitude": 0.0}
+    event_meta: Dict[str, Any] = {
+        "seq_type": seq_type,
+        "eval_start_idx": eval_start_idx,
+        "true_onset_idx": None,
+        "scored_onset_idx": None,
+        "onset_idx": None,
+        "end_idx": None,
+        "magnitude": 0.0,
+    }
 
     if seq_type == "transient":
-        onset_sec = float(rng.uniform(0.6, max(0.7, duration_sec - 0.8)))
         dur_sec = float(rng.uniform(0.06, 0.20))
+        dur_steps = max(2, int(round(dur_sec / dt)))
+        onset_idx = int(rng.integers(eval_start_idx - dur_steps + 1, n_steps))
+        end_idx = min(n_steps, onset_idx + dur_steps)
+        eff_start = max(0, onset_idx)
+        scored_onset = max(eval_start_idx, eff_start)
         mag = float(rng.uniform(0.8, 2.2) * rng.choice([-1.0, 1.0]))
-        onset_idx = int(round(onset_sec / dt))
-        end_idx = min(n_steps, onset_idx + max(2, int(round(dur_sec / dt))))
-        wind_true[onset_idx:end_idx] += mag
-        labels[onset_idx:end_idx] = LABEL_TRANSIENT
-        event_meta.update({"onset_idx": onset_idx, "end_idx": end_idx, "magnitude": mag})
+        wind_true[eff_start:end_idx] += mag
+        labels[eff_start:end_idx] = LABEL_TRANSIENT
+        event_meta.update({
+            "true_onset_idx": eff_start,
+            "scored_onset_idx": scored_onset,
+            "onset_idx": scored_onset,
+            "end_idx": end_idx,
+            "magnitude": mag,
+        })
     elif seq_type == "sustained":
-        onset_sec = float(rng.uniform(0.6, max(0.7, duration_sec - 1.6)))
         dur_sec = float(rng.uniform(0.80, 1.40))
+        dur_steps = max(10, int(round(dur_sec / dt)))
+        onset_idx = int(rng.integers(eval_start_idx - dur_steps + 1, n_steps))
+        end_idx = min(n_steps, onset_idx + dur_steps)
+        eff_start = max(0, onset_idx)
+        scored_onset = max(eval_start_idx, eff_start)
         mag = float(rng.uniform(0.7, 2.0) * rng.choice([-1.0, 1.0]))
-        onset_idx = int(round(onset_sec / dt))
-        end_idx = min(n_steps, onset_idx + max(10, int(round(dur_sec / dt))))
-        wind_true[onset_idx:end_idx] += mag
-        labels[onset_idx:end_idx] = LABEL_SUSTAINED
-        event_meta.update({"onset_idx": onset_idx, "end_idx": end_idx, "magnitude": mag})
+        wind_true[eff_start:end_idx] += mag
+        labels[eff_start:end_idx] = LABEL_SUSTAINED
+        event_meta.update({
+            "true_onset_idx": eff_start,
+            "scored_onset_idx": scored_onset,
+            "onset_idx": scored_onset,
+            "end_idx": end_idx,
+            "magnitude": mag,
+        })
 
     # Coupled damped mechanical response to wind
     pos_err = np.zeros(n_steps, dtype=np.float64)
@@ -403,9 +429,11 @@ def compute_detection_delay(
     threshold: Optional[float],
 ) -> Dict[str, Any]:
     """
-    Compute online detection delay on sustained-shift sequences.
-    Missed events are tracked explicitly via missed_event_rate and excluded
-    from conditional median_detection_delay_sec.
+    Compute online detection delay on sustained-shift sequences, assessed
+    strictly within the scored evaluation window `[scored_onset_idx, end_idx)`.
+    Reports delays relative to both `scored_onset_idx` and `true_onset_idx`,
+    and records whether the score was already above threshold immediately
+    before `scored_onset_idx` (`None` when no preceding score is available).
     """
     sustained_indices = [i for i, s in enumerate(seqs) if s["event_meta"]["seq_type"] == "sustained"]
     if not sustained_indices or threshold is None:
@@ -414,28 +442,66 @@ def compute_detection_delay(
             "num_detected": 0,
             "missed_event_rate": None,
             "median_detection_delay_sec": None,
+            "median_delay_from_true_onset_sec": None,
+            "pre_onset_above_threshold_rate": None,
+            "per_sequence_delays": [],
         }
 
-    delays_sec: List[float] = []
+    delays_scored_sec: List[float] = []
+    delays_true_sec: List[float] = []
+    pre_onset_flags: List[bool] = []
+    per_seq_delays: List[Dict[str, Any]] = []
     missed = 0
     for idx in sustained_indices:
         meta = seqs[idx]["event_meta"]
         dt = float(seqs[idx]["dt"])
-        onset = int(meta["onset_idx"])
+        scored_onset = int(meta["scored_onset_idx"] if meta.get("scored_onset_idx") is not None else meta["onset_idx"])
+        true_onset = int(meta["true_onset_idx"] if meta.get("true_onset_idx") is not None else scored_onset)
         end = int(meta["end_idx"])
-        window_scores = seq_scores[idx][onset:end]
+
+        pre_above: Optional[bool] = None
+        if scored_onset > 0:
+            pre_above = bool(seq_scores[idx][scored_onset - 1] >= threshold)
+            pre_onset_flags.append(pre_above)
+
+        window_scores = seq_scores[idx][scored_onset:end]
         hits = np.where(window_scores >= threshold)[0]
         if len(hits) == 0:
             missed += 1
+            per_seq_delays.append({
+                "seq_index": idx,
+                "true_onset_idx": true_onset,
+                "scored_onset_idx": scored_onset,
+                "detected_in_scored_window": False,
+                "delay_from_scored_onset_sec": None,
+                "delay_from_true_onset_sec": None,
+                "pre_onset_above_threshold": pre_above,
+            })
         else:
-            delays_sec.append(float(hits[0]) * dt)
+            first_hit_idx = scored_onset + int(hits[0])
+            d_scored = float(first_hit_idx - scored_onset) * dt
+            d_true = float(first_hit_idx - true_onset) * dt
+            delays_scored_sec.append(d_scored)
+            delays_true_sec.append(d_true)
+            per_seq_delays.append({
+                "seq_index": idx,
+                "true_onset_idx": true_onset,
+                "scored_onset_idx": scored_onset,
+                "detected_in_scored_window": True,
+                "delay_from_scored_onset_sec": d_scored,
+                "delay_from_true_onset_sec": d_true,
+                "pre_onset_above_threshold": pre_above,
+            })
 
     n_total = len(sustained_indices)
     return {
         "num_sustained_sequences": n_total,
-        "num_detected": len(delays_sec),
+        "num_detected": len(delays_scored_sec),
         "missed_event_rate": float(missed / n_total),
-        "median_detection_delay_sec": float(np.median(delays_sec)) if delays_sec else None,
+        "median_detection_delay_sec": float(np.median(delays_scored_sec)) if delays_scored_sec else None,
+        "median_delay_from_true_onset_sec": float(np.median(delays_true_sec)) if delays_true_sec else None,
+        "pre_onset_above_threshold_rate": float(np.mean(pre_onset_flags)) if pre_onset_flags else None,
+        "per_sequence_delays": per_seq_delays,
     }
 
 
@@ -461,8 +527,9 @@ def evaluate_scores_against_labels(
     threshold: Optional[float],
 ) -> Dict[str, Any]:
     """Evaluate thresholded TPR/FAR, explicit-pair ROC AUCs, and online detection delay."""
-    all_scores = np.concatenate(seq_scores, axis=0)
-    all_labels = np.concatenate([s["labels"] for s in seqs], axis=0)
+    eval_start_idx = int(seqs[0]["event_meta"].get("eval_start_idx", 0)) if seqs else 0
+    all_scores = np.concatenate([sc[eval_start_idx:] for sc in seq_scores], axis=0)
+    all_labels = np.concatenate([s["labels"][eval_start_idx:] for s in seqs], axis=0)
 
     pos_mask = all_labels == LABEL_SUSTAINED
     nom_mask = all_labels == LABEL_NOMINAL
@@ -632,11 +699,12 @@ def main() -> int:
         }
 
         seed_models: Dict[str, Any] = {}
-        val_labels_all = np.concatenate([seq["labels"] for seq in splits["val"]], axis=0)
+        val_eval_start = int(splits["val"][0]["event_meta"].get("eval_start_idx", 0))
+        val_labels_all = np.concatenate([seq["labels"][val_eval_start:] for seq in splits["val"]], axis=0)
         per_model_test_scores: Dict[str, List[np.ndarray]] = {}
         for name in model_names:
             val_scores_list = [score_sequence_for_model(name, models[name], obs, dt=args.dt) for obs in val_std]
-            val_scores_all = np.concatenate(val_scores_list, axis=0)
+            val_scores_all = np.concatenate([sc[val_eval_start:] for sc in val_scores_list], axis=0)
             thr = calibrate_threshold(val_scores_all, val_labels_all, target_tpr=args.target_tpr)
             test_scores_list = [score_sequence_for_model(name, models[name], obs, dt=args.dt) for obs in test_std]
             per_model_test_scores[name] = test_scores_list
@@ -686,6 +754,8 @@ def main() -> int:
             "transient_far": summarize_metric([r["models"][name]["transient_far"] for r in per_seed_results]),
             "missed_event_rate": summarize_metric([r["models"][name]["missed_event_rate"] for r in per_seed_results]),
             "median_detection_delay_sec": summarize_metric([r["models"][name]["median_detection_delay_sec"] for r in per_seed_results]),
+            "median_delay_from_true_onset_sec": summarize_metric([r["models"][name]["median_delay_from_true_onset_sec"] for r in per_seed_results]),
+            "pre_onset_above_threshold_rate": summarize_metric([r["models"][name]["pre_onset_above_threshold_rate"] for r in per_seed_results]),
         }
 
     post_prov = capture_provenance()
