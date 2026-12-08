@@ -4,6 +4,8 @@
 
 `manuscript.tex` and `abstract.tex` are the canonical sources. Build from this directory with `TEXINPUTS=../: pdflatex -interaction=nonstopmode -halt-on-error manuscript.tex` twice; the build requires the LaTeX `microtype` package. The IEEE bibliography column break may need adjustment after further edits. The conference workspace links to this directory rather than maintaining a second copy.
 
+The [R companion notebook](notebooks/primer-and-paper-checks.ipynb) contains introductory exercises and read-only checks of selected `manuscript-002.pdf` results against retained artifacts. It requires the R Jupyter kernel, the R `jsonlite` package, `pdfinfo`, and `pdftotext`; see the notebook for its scope and directory setup.
+
 ## Validation work
 
 Check items only after retaining the specified evidence and reviewing the resulting claims. A failure is an outcome to report, not a reason to discard the experiment.
