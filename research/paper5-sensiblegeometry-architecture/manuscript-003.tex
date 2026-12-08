@@ -10,6 +10,9 @@
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,calc}
 \emergencystretch=1.5em
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{7pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{8pt plus 2pt minus 2pt}
 \pagestyle{empty}
 
 % Subtle, compact inline code styling (avoids wide Courier rivers in IEEE columns)
@@ -31,11 +34,11 @@ systems architecture, geometric algebra, numerical conformance, recurrent networ
 \end{IEEEkeywords}
 
 \section{Introduction}
-Scientific and engineering workspaces increasingly combine interactive 3D scenes, learned dynamical models, code generators, and benchmark dashboards inside a single browser viewport. A shared mathematical label across these components does not guarantee that each runtime uses the same basis ordering, sign convention, state semantics, or numerical precision. Equally, a visible control panel does not guarantee that edits modify an active simulation, nor does a plotted metric guarantee live computation. These distinctions matter whenever a prototype is used to explore physical-system models, well before any connection to physical equipment is contemplated.
+Scientific and engineering workspaces increasingly combine interactive 3D scenes, learned dynamical models, code generators, and benchmark dashboards inside a single browser viewport. A shared mathematical label across these components does not guarantee that each runtime uses the same basis ordering, sign convention, state semantics, or numerical precision. Equally, a visible control panel does not guarantee that edits modify an active simulation, nor does a plotted metric guarantee live computation. These distinctions matter whenever a system is used to explore physical-system models, well before any connection to physical equipment is contemplated.
 
-We investigate these boundaries through SensibleGeometry\footnote{\raggedright Software: \url{https://github.com/Intelligent-Interfaces/sensiblegeometry}}, an open-source software research prototype uniting a Rust and WebAssembly Clifford algebra engine, a browser-based modeling and simulation workspace in TypeScript, an offline PyTorch model, and a code generator targeting JAX (via Flax) and VHDL (with JAX as the runtime-verified target). Its scenes run on synthetic inputs; the prototype is not presented as a validated physical digital twin or a safety-certified controller. Our central systems question is: \emph{how can the representation, execution boundaries, and evidence of a geometric learning prototype be described and verified across heterogeneous runtimes?}
+We investigate these boundaries through SensibleGeometry\footnote{\raggedright Software: \url{https://github.com/Intelligent-Interfaces/sensiblegeometry}}, an open-source software research system uniting a Rust and WebAssembly Clifford algebra engine, a browser-based modeling and simulation workspace in TypeScript, an offline PyTorch model, and a code generator targeting JAX (via Flax) and VHDL (with JAX as the runtime-verified target). Its scenes run on synthetic inputs; the system is not presented as a validated physical digital twin or a safety-certified controller. Our central systems question is: \emph{how can the representation, execution boundaries, and evidence of a geometric learning system be described and verified across heterogeneous runtimes?}
 
-To answer this question, we organize SensibleGeometry around four transferable concerns: representation, recurrent-state semantics, numerical conformance, and reproducible artifact tracking. We trace $\operatorname{Cl}(3,0)$ multivectors across all four runtimes and an Euler-style liquid time-constant (LTC) update across TypeScript, PyTorch, and generated JAX (with Rust and WebAssembly implementing algebra only), while mapping which browser bindings are active and which remain isolated. We then pair this architecture with three bounded empirical checks: a matched cross-runtime conformance harness against an independent first-principles reference with full-adapter mutation tests, a finite $\mathrm{SO}(3)$ rotation study showing that the current PyTorch node is not rotationally equivariant, and a five-seed held-out observable-sensor event benchmark comparing a compact 11-active-parameter Clifford network against matched non-geometric, persistence, clock, and input-norm controls. Rather than claiming universal laws from one prototype, this case shows how an inspectable verification thread from mathematical formulation through compiled engines, browser controls, generated code, and benchmark artifacts addresses the digital-thread integration challenge highlighted in recent digital twin reviews~\cite{iranshahi2025}.
+To answer this question, we organize SensibleGeometry around four transferable concerns: representation, recurrent-state semantics, numerical conformance, and reproducible artifact tracking. We trace $\operatorname{Cl}(3,0)$ multivectors across all four runtimes and an Euler-style liquid time-constant (LTC) update across TypeScript, PyTorch, and generated JAX (with Rust and WebAssembly implementing algebra only), while mapping which browser bindings are active and which remain isolated. We then pair this architecture with three bounded empirical checks: a matched cross-runtime conformance harness against an independent first-principles reference with full-adapter mutation tests, a finite $\mathrm{SO}(3)$ rotation study showing that the current PyTorch node is not rotationally equivariant, and a five-seed held-out observable-sensor event benchmark comparing a compact 11-active-parameter Clifford network against matched non-geometric, persistence, clock, and input-norm controls. Rather than claiming universal laws from one system, this case shows how an inspectable verification thread from mathematical formulation through compiled engines, browser controls, generated code, and benchmark artifacts addresses the digital-thread integration challenge highlighted in recent digital twin reviews~\cite{iranshahi2025}.
 
 \section{Background}
 Evaluating a multi-runtime geometric learning workspace requires separating mathematical representations, digital twin terminology, and architecture-description standards.
@@ -44,13 +47,13 @@ Evaluating a multi-runtime geometric learning workspace requires separating math
 Clifford geometric algebra $\operatorname{Cl}(3,0)$ unifies scalars, vectors, oriented planar bivectors, and volumetric trivectors in a single associative algebra~\cite{dorst}. Rotations by angle $\theta$ in a unit bivector plane $\hat{B}$ are represented by rotors $R = \cos(\theta/2) - \hat{B}\sin(\theta/2)$ acting uniformly via the sandwich product $M' = R M \tilde{R}$. Liquid time-constant (LTC) networks~\cite{hasani} formulate hidden-state evolution as an input-dependent ordinary differential equation whose effective time constant adapts smoothly under large perturbations.
 
 \subsection{Digital Twins and Architecture Standards}
-Precise terminology prevents browser simulations from being conflated with industrial deployments. NIST's digital twin overview~\cite{nist_dt} and definitions survey~\cite{nist_defs} emphasize that a digital twin requires an identified physical asset, a documented data connection, a defined state-update process, and explicit validation status. A synthetic browser scene alone does not satisfy these criteria; we therefore describe SensibleGeometry's scenes as simulated models or digital twin prototypes.
+Precise terminology prevents browser simulations from being conflated with industrial deployments. NIST's digital twin overview~\cite{nist_dt} and definitions survey~\cite{nist_defs} emphasize that a digital twin requires an identified physical asset, a documented data connection, a defined state-update process, and explicit validation status. A synthetic browser scene alone does not satisfy these criteria; we therefore describe SensibleGeometry's scenes as simulated models or digital twin systems.
 
 For architectural clarity, ISO/IEC/IEEE 42010:2022 distinguishes an architecture from its description and structures descriptions around stakeholder concerns~\cite{iso42010}. We use this framing as conceptual context without claiming standard conformance. Similarly, W3C PROV-DM~\cite{prov} provides a standard data model for entity, activity, and agent lineage that informs our target interactive provenance layer alongside the run-level commit, hash, and environment records implemented here.
 
 \section{Literature Review}
 \subsection{Equivariance and Numerical Software Realization}
-Ruhe et al.~\cite{ruhe} show that encoding inputs as multivectors does not by itself make a nonlinear neural network $E(3)$-equivariant or $\mathrm{SO}(3)$-equivariant; achieving strict equivariance requires specialized equivariant layer and activation designs. Distinguishing geometric representation from verified equivariance is therefore essential when documenting prototype capabilities. Translating continuous-time formulations into executable software also introduces discretization choices, basis conventions, and floating-point effects. Flessing, Devadze, and Streif~\cite{flessing2021} demonstrate in controller verification that mathematically proven properties can fail after numerical software realization, motivating explicit conformance checks between mathematical specifications and running code.
+Ruhe et al.~\cite{ruhe} show that encoding inputs as multivectors does not by itself make a nonlinear neural network $E(3)$-equivariant or $\mathrm{SO}(3)$-equivariant; achieving strict equivariance requires specialized equivariant layer and activation designs. Distinguishing geometric representation from verified equivariance is therefore essential when documenting system capabilities. Translating continuous-time formulations into executable software also introduces discretization choices, basis conventions, and floating-point effects. Flessing, Devadze, and Streif~\cite{flessing2021} demonstrate in controller verification that mathematically proven properties can fail after numerical software realization, motivating explicit conformance checks between mathematical specifications and running code.
 
 \subsection{Digital Threads and Interactive Workspaces}
 A recent cross-domain review by Iranshahi et al.~\cite{iranshahi2025} distinguishes digital models, digital shadows, and digital twins, assessing engineering digital twin maturity at TRL~4.8 out of~9 and identifying integration with the underlying data chain (digital thread) as the primary unresolved challenge. From human factors, Endsley's situation awareness framework~\cite{endsley1995} and Vicente and Rasmussen's ecological interface design~\cite{vicente1992} motivate keeping system state, data origin, and constraints visible to operators without equating 3D graphics with validated comprehension.
@@ -166,17 +169,17 @@ Three boundaries govern interpretation. First, layer edits dispatch \code{gnc:mo
 \begin{figure}[t]
 \centering
 \begin{tikzpicture}[>=Latex, font=\sffamily\scriptsize]
- \node[anchor=south west, inner sep=0] (img) at (0,0) {\includegraphics[width=0.72\columnwidth]{figures/SG-fig-3.png}};
+ \node[anchor=south west, inner sep=0] (img) at (0,0) {\includegraphics[width=0.56\columnwidth]{figures/SG-fig-3-nobg.png}};
  \begin{scope}[x={(img.south east)}, y={(img.north west)}]
-  % Inflow wind arrow w_t (front-left toward hub at ~0.49, 0.55)
-  \draw[thick, blue!75!black, ->] (0.08, 0.42) -- (0.36, 0.53);
-  \node[align=left, blue!75!black] at (0.17, 0.34) {$w_t$ (AR(1) +\\[-1pt]pulse / shift)};
+  % Inflow wind arrow w_t (front-left toward hub at ~0.48, 0.42)
+  \draw[thick, blue!75!black, ->] (0.04, 0.25) -- (0.34, 0.39);
+  \node[align=left, blue!75!black] at (0.14, 0.16) {$w_t$ (AR(1) +\\[-1pt]pulse / shift)};
   % Rotor response arc around hub
-  \draw[thick, teal!75!black, ->] (0.40, 0.65) arc (140:35:0.11);
-  \node[teal!75!black] at (0.31, 0.69) {$\dot{\omega}_t$};
+  \draw[thick, teal!75!black, ->] (0.38, 0.56) arc (140:35:0.13);
+  \node[teal!75!black] at (0.28, 0.61) {$\dot{\omega}_t$};
   % Observable sensor mapping callout (upper right)
-  \draw[thick, orange!80!black, ->] (0.57, 0.57) -- (0.68, 0.68);
-  \node[draw=orange!70!black, fill=white, rounded corners=2pt, align=left, inner sep=2.5pt, anchor=west] at (0.56, 0.77)
+  \draw[thick, orange!80!black, ->] (0.58, 0.46) -- (0.69, 0.59);
+  \node[draw=orange!70!black, fill=white, rounded corners=2pt, align=left, inner sep=2.5pt, anchor=west] at (0.52, 0.72)
     {\textbf{Observable} $x_t \in \mathbb{R}^3$\\[-1pt]
      $[\text{pos\_err}_t, \text{vel\_err}_t, w_{\text{obs},t}]$\\[-1pt]
      {\tiny $\hookrightarrow [e_1, e_2, e_3]$ in $\operatorname{Cl}(3,0)$}};
@@ -187,7 +190,7 @@ Three boundaries govern interpretation. First, layer edits dispatch \code{gnc:mo
 \end{figure}
 
 \subsection{Interactive Workspace Showcase}
-Fig.~\ref{fig:ui} presents four annotated captures of the dark-mode workspace running the \emph{GE Haliade-X 14MW} wind turbine model. In the 3D Canvas (Fig.~\ref{fig:ui}a), the simulated rotor responds to a synthetic wind-particle field while the bottom dock switches domains and views. In the Model Builder (Fig.~\ref{fig:ui}b), strategy selection (\emph{Clifford-Liquid GNC}) updates the active scene controller, whereas layer edits update the pipeline diagram and exported code without reconfiguring the 3D controller. Opening the Code Inspector (Fig.~\ref{fig:ui}c) displays the generated JAX program, including explicit dropout RNG enforcement (\code{HAS\_DROPOUT = True}), target-shape guards, and the squared norm error in \code{compute\_loss}. Finally, the Benchmark Summary (Fig.~\ref{fig:ui}d) pairs live domain-unit tiles (\code{18.11 RPM}, \code{7281.1 RPM$\cdot$s}, \code{0 ms}) with a visibly disclaimed static comparison card labeling the prototype representation as \emph{Cl(3,0) (Non-equivariant)}. Switching to an uninstrumented domain such as \emph{Umbrellas} clears all live tiles to \code{N/A}.
+Fig.~\ref{fig:ui} presents four annotated captures of the dark-mode workspace running the \emph{GE Haliade-X 14MW} wind turbine model. In the 3D Canvas (Fig.~\ref{fig:ui}a), the simulated rotor responds to a synthetic wind-particle field while the bottom dock switches domains and views. In the Model Builder (Fig.~\ref{fig:ui}b), strategy selection (\emph{Clifford-Liquid GNC}) updates the active scene controller, whereas layer edits update the pipeline diagram and exported code without reconfiguring the 3D controller. Opening the Code Inspector (Fig.~\ref{fig:ui}c) displays the generated JAX program, including explicit dropout RNG enforcement (\code{HAS\_DROPOUT = True}), target-shape guards, and the squared norm error in \code{compute\_loss}. Finally, the Benchmark Summary (Fig.~\ref{fig:ui}d) pairs live domain-unit tiles (\code{18.11 RPM}, \code{7281.1 RPM$\cdot$s}, \code{0 ms}) with a visibly disclaimed static comparison card labeling the system representation as \emph{Cl(3,0) (Non-equivariant)}. Switching to an uninstrumented domain such as \emph{Umbrellas} clears all live tiles to \code{N/A}.
 
 \begin{figure*}[t]
 \centering
@@ -395,6 +398,43 @@ CliffordLTC & 11 (16) & $0.701$ & $0.632$ & $0.743$ & $0.478$ & $0.610$ \\
 \end{tabular}
 \end{table}
 
+\begin{figure*}[t]
+\centering
+\begin{minipage}[c]{0.44\textwidth}
+\centering
+\begin{tikzpicture}[
+  scale=0.84, transform shape,
+  font=\sffamily\scriptsize,
+  card/.style={draw=black!50,rounded corners=2pt,fill=blue!4,align=center,minimum height=9.5mm,inner sep=2pt},
+  proposed/.style={-{Latex[length=1.6mm,width=1mm]},dashed,thick}
+]
+ \node[anchor=west,font=\sffamily\scriptsize\bfseries] at (0,3.6) {(a) Proposed provenance flow};
+ \node[card,text width=22mm] (run) at (1.2,2.9) {Simulation or\\research run};
+ \node[card,text width=22mm] (record) at (4.2,2.9) {Scoped capture\\and run record};
+ \node[card,text width=22mm] (book) at (7.2,2.9) {R service /\\provBookR};
+ \draw[proposed] (run.east) -- (record.west);
+ \draw[proposed] (record.east) -- (book.west);
+ \node[anchor=west,font=\sffamily\scriptsize\bfseries] at (0,2.15) {(b) Illustrative booklet view};
+ \draw[rounded corners=2pt,draw=black!50,fill=gray!4] (0,0) rectangle (8.4,1.8);
+ \fill[blue!12,rounded corners=2pt] (0.03,1.38) rectangle (8.37,1.77);
+ \node[anchor=west,font=\sffamily\scriptsize\bfseries] at (0.18,1.58) {Provenance booklet};
+ \node[anchor=east,font=\sffamily\scriptsize] at (8.22,1.58) {Illustrative only};
+ \draw[black!25] (4.2,0.12) -- (4.2,1.28);
+ \node[anchor=north west,align=left] at (0.18,1.25)
+   {\textbf{Run overview}\\Capture scope: specified\\Status: incomplete};
+ \node[anchor=north west,align=left] at (4.38,1.25)
+   {\textbf{Activity and artifacts}\\Inputs $\rightarrow$ activity $\rightarrow$ output\\Artifact: not checked};
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.53\textwidth}
+\centering
+{\sffamily\scriptsize\bfseries (c) Existing provBookR example}\\[2pt]
+\includegraphics[width=\linewidth]{figures/provbook-example-chapter-4-nobg.png}
+\end{minipage}
+\caption{Target interactive provenance layer: (a)~proposed capture and publication boundaries; (b)~an illustrative booklet layout showing explicit incomplete and unchecked states; (c)~a separate provBookR example~\cite{provbookr}, not a SensibleGeometry run. Dashed arrows denote proposed connections rather than implemented data flows.}
+\label{fig:provenance-concept}
+\end{figure*}
+
 Table~\ref{tab:bench} illustrates why explicit controls matter. The interior clock control (\code{TimeWindow}) averaged $0.568 \pm 0.105$ S/N AUC ($95\%$ CI $[0.478, 0.640]$), bounding residual timing signal on the held-out split. Under matched 48-step training, \code{CliffordLTC} (11 gradient-verified active of 16 registered parameters; S/N AUC $0.701 \pm 0.091$ sample SD) outperforms \code{MLP} ($0.589 \pm 0.092$) and \code{Persistence} ($0.507 \pm 0.034$), yet performs nearly identically to the zero-parameter \code{InputNorm} control ($0.699 \pm 0.092$). All non-constant detectors retain high nominal ($47.8\%$--$73.2\%$) and transient ($59.7\%$--$92.7\%$) false-alarm rates, while \code{Constant} flags $100\%$ of all steps. These synthetic results therefore do not establish a detection advantage over simple input-norm monitoring.
 
 \section{Limitations, Future Work, and Conclusion}
@@ -404,39 +444,7 @@ Future work includes extending the observable-sensor event-detection benchmark (
 
 Fig.~\ref{fig:provenance-concept} illustrates this target interactive provenance layer, pairing a proposed run-capture workflow with an existing provBookR example~\cite{provbookr}. The example is not yet connected to SensibleGeometry; dashed arrows denote proposed integration boundaries rather than implemented data flows.
 
-\begin{figure*}[t]
-\centering
-\begin{tikzpicture}[
-  font=\sffamily\scriptsize,
-  card/.style={draw=black!50,rounded corners=2pt,fill=blue!4,align=center,minimum height=10mm,inner sep=2pt},
-  proposed/.style={-{Latex[length=1.6mm,width=1mm]},dashed,thick}
-]
- \node[anchor=west,font=\sffamily\scriptsize\bfseries] at (0,3.8) {(a) Proposed provenance flow};
- \node[card,text width=22mm] (run) at (1.2,3.05) {Simulation or\\research run};
- \node[card,text width=22mm] (record) at (4.2,3.05) {Scoped capture\\and run record};
- \node[card,text width=22mm] (book) at (7.2,3.05) {R service /\\provBookR};
- \draw[proposed] (run.east) -- (record.west);
- \draw[proposed] (record.east) -- (book.west);
- \node[anchor=west,font=\sffamily\scriptsize\bfseries] at (0,2.25) {(b) Illustrative booklet view};
- \draw[rounded corners=2pt,draw=black!50,fill=gray!4] (0,0) rectangle (8.4,1.9);
- \fill[blue!12,rounded corners=2pt] (0.03,1.47) rectangle (8.37,1.87);
- \node[anchor=west,font=\sffamily\scriptsize\bfseries] at (0.18,1.67) {Provenance booklet};
- \node[anchor=east,font=\sffamily\scriptsize] at (8.22,1.67) {Illustrative only};
- \draw[black!25] (4.2,0.12) -- (4.2,1.35);
- \node[anchor=north west,align=left] at (0.18,1.32)
-   {\textbf{Run overview}\\Capture scope: specified\\Status: incomplete};
- \node[anchor=north west,align=left] at (4.38,1.32)
-   {\textbf{Activity and artifacts}\\Inputs $\rightarrow$ activity $\rightarrow$ output\\Artifact: not checked};
-\end{tikzpicture}
-\par\vspace{2pt}
-{\sffamily\scriptsize\bfseries (c) Existing provBookR example}
-\par\vspace{2pt}
-\includegraphics[width=0.82\textwidth]{figures/provbook-example-chapter-4-nobg.png}
-\caption{Target interactive provenance layer: (a)~proposed capture and publication boundaries; (b)~an illustrative booklet layout showing explicit incomplete and unchecked states; (c)~a separate provBookR example~\cite{provbookr}, not a SensibleGeometry run. Dashed arrows denote proposed connections rather than implemented data flows.}
-\label{fig:provenance-concept}
-\end{figure*}
-
-In conclusion, SensibleGeometry demonstrates how a heterogeneous geometric learning prototype can be assessed transparently across compiled, browser, and machine-learning environments. A shared $\operatorname{Cl}(3,0)$ representation is useful, but trustworthy engineering interpretation depends on explicit state, boundary, numerical-conformance, and artifact-tracking contracts that make both verified behaviors and remaining limitations inspectable.
+In conclusion, SensibleGeometry demonstrates how a heterogeneous geometric learning system can be assessed transparently across compiled, browser, and machine-learning environments. A shared $\operatorname{Cl}(3,0)$ representation is useful, but trustworthy engineering interpretation depends on explicit state, boundary, numerical-conformance, and artifact-tracking contracts that make both verified behaviors and remaining limitations inspectable.
 
 \begin{thebibliography}{15}
 \bibitem{dorst} L.~Dorst, D.~Fontijne, and S.~Mann, \emph{Geometric Algebra for Computer Science}. Morgan Kaufmann, 2007.
